@@ -3064,7 +3064,7 @@ const Dungeon = (() => {
     const bag = run.bag, p = P();
     const heldHtml = p.held ? `<div class="row">${L('지닌 물건', 'Held item')}: ${ITEMS[p.held].icon} <b>${esc(ITEMS[p.held].n)}${sigTag(p.held)}</b> <span class="grow dim">${esc(ITEMS[p.held].d)}</span></div>` : `<div class="row dim">${L('지닌 물건 없음', 'No held item')}</div>`;
     const foot = footItem();
-    UI.open({
+    const bagModal = UI.open({
       title: `${L('가방', 'Bag')} (${bag.length}/${bagMax()})`, wide: true, html: heldHtml,
       choices: [
         // 순서: 발밑 → 지닌 물건 넣기 → 가방 정리 → 가방 아이템 (아이템을 고르러 내려가다 '지닌 물건 넣기'를 잘못 누르지 않게 위로)
@@ -3073,7 +3073,12 @@ const Dungeon = (() => {
         ...(p.held ? [{ label: L(`지닌 물건을 가방에 넣는다 (${esc(ITEMS[p.held].n)})`, `Put the held item in the bag (${esc(ITEMS[p.held].n)})`), disabled: bag.length >= bagMax(), fn: () => {
         run.bag.push({ id: p.held, n: 1 }); log(L(`${jo(ITEMS[p.held].n, '을')} 가방에 넣었다.`, `Put ${ITEMS[p.held].n} in the bag.`), now()); p.held = null; formCheck(p); openBag();
       } }] : []),
-        ...(bag.length > 1 ? [{ def: !foot, label: L('↕ 가방 정리 (종류별로 정렬)', '↕ Sort the bag (by kind)'), fn: () => { sortBag(); openBag(); } }] : []),
+        ...(bag.length > 1 ? [{ def: !foot, label: L('↕ 가방 정리 (종류별로 정렬)', '↕ Sort the bag (by kind)'), fn: () => {
+          // 정리하면 가방 창을 새로 연다. 가방 키로 연 창이었다면 그 키가 새 창도 닫도록 넘겨 준다
+          sortBag();
+          const next = openBag();
+          if (next && winKey?.a === 'bag' && winKey.m === bagModal) winKey.m = next;
+        } }] : []),
         ...(bag.length > 1 ? [{ label: L('📤 여러 개 내려놓기', '📤 Put down several'), fn: dropManyMenu }] : []),
         ...bag.map((b, i) => ({
         def: !foot && bag.length <= 1 && i === 0,
@@ -3081,6 +3086,7 @@ const Dungeon = (() => {
         fn: () => itemMenu(i),
       }))],
     });
+    return bagModal;
   }
   const ITEM_ORDER = Object.keys(ITEMS);
   function sortBag() {
