@@ -1010,6 +1010,32 @@ const Dungeon = (() => {
     }
     if (user.player) { markMoved(user, fx, fy); onStep(); }
   }
+  // 실제 타격과 자동 전투 점수에 같은 범위 판정을 쓴다.
+  function areaTargets(user) {
+    return [D.player, ...D.mons].filter(t => t && t.hp > 0 && hostileTo(user, t) && cheb(user, t) <= 3 && los(user.x, user.y, t.x, t.y));
+  }
+  function wideTargets(user, dir) {
+    const targets = [];
+    for (const k of [-1, 0, 1]) {
+      const [dx, dy] = DIRS[(dir + k + 8) % 8], t = creatureAt(user.x + dx, user.y + dy);
+      if (t && hostileTo(user, t) && diagOK(user.x, user.y, dx, dy)) targets.push(t);
+    }
+    return targets;
+  }
+  function projectilePath(user, dir, pierce) {
+    const [dx, dy] = DIRS[dir], targets = [];
+    let x = user.x, y = user.y;
+    for (let i = 0; i < PROJ_RANGE; i++) {   // 직선 기술은 대각선 벽 모서리를 스쳐 지나간다
+      x += dx; y += dy;
+      if (!openAt(x, y)) break;   // 웅덩이 위로는 날아간다 (벽에서만 멈춘다)
+      const t = creatureAt(x, y);
+      if (!t || (party(user) && party(t))) continue;
+      if (hostileTo(user, t)) targets.push(t);
+      if (!pierce) break;
+    }
+    const last = targets[targets.length - 1];
+    return { targets, x: last?.x ?? x, y: last?.y ?? y };
+  }
   function useMove(user, slot, dir, opts = {}) {
     const mid = slot < 0 ? null : user.moves[slot].id;
     const R = (mid && MOVE_RULES[mid]) || {};
@@ -1062,7 +1088,7 @@ const Dungeon = (() => {
     let targets = [];
     const [dx, dy] = DIRS[dir];
     if (move.r === 'f' && R.wide) {   // 수평베기: 앞과 앞 양옆 대각선
-      for (const k of [-1, 0, 1]) { const [ex, ey] = DIRS[(dir + k + 8) % 8], t = creatureAt(user.x + ex, user.y + ey); if (t && hostileTo(user, t) && diagOK(user.x, user.y, ex, ey)) targets.push(t); }
+      targets = wideTargets(user, dir);
     } else if (move.r === 'f') {
       const t = creatureAt(user.x + dx, user.y + dy);
       if (t && hostileTo(user, t) && (diagOK(user.x, user.y, dx, dy) || R.reach >= 2)) targets = [t];   // 선공기: 원작처럼 벽 모서리 너머 바로 옆 대각선도 맞는다 (v0.102 보강)
@@ -1071,20 +1097,11 @@ const Dungeon = (() => {
         if (t2 && hostileTo(user, t2) && diagOK(user.x + dx, user.y + dy, dx, dy)) targets = [t2];
       }
     } else if (move.r === 'p') {
-      let x = user.x, y = user.y;
-      for (let i = 0, n = PROJ_RANGE; i < n; i++) {   // 직선 기술은 대각선 벽 모서리를 스쳐 지나간다
-        x += dx; y += dy;
-        if (!openAt(x, y)) break;   // 웅덩이 위로는 날아간다 (벽에서만 멈춘다)
-        const t = creatureAt(x, y);
-        if (t && party(user) && party(t)) continue;   // 탐험대의 직선 기술은 동료를 지나간다
-        if (t && R.pierce) { if (hostileTo(user, t)) targets.push(t); continue; }   // 관통: 사거리 안의 모든 적 (같은 편은 지나간다)
-        if (t) { if (hostileTo(user, t)) targets = [t]; break; }
-      }
-      if (R.pierce && targets.length) { x = targets[targets.length - 1].x; y = targets[targets.length - 1].y; }
-      D.fx.push({ kind: 'proj', x0: user.x, y0: user.y, x1: R.pierce ? x : targets[0]?.x ?? x, y1: R.pierce ? y : targets[0]?.y ?? y, at: t0 + dur * 0.3, dur: dur * 0.3, color });
+      const path = projectilePath(user, dir, R.pierce);
+      targets = path.targets;
+      D.fx.push({ kind: 'proj', x0: user.x, y0: user.y, x1: path.x, y1: path.y, at: t0 + dur * 0.3, dur: dur * 0.3, color });
     } else if (move.r === 'r') {
-      const pool = [D.player, ...D.mons].filter(t => t && t.hp > 0);
-      targets = pool.filter(t => hostileTo(user, t) && Math.max(Math.abs(t.x - user.x), Math.abs(t.y - user.y)) <= 3 && los(user.x, user.y, t.x, t.y));
+      targets = areaTargets(user);
       D.fx.push({ kind: 'ring', x: user.x, y: user.y, at: t0 + dur * 0.3, dur: 350 * spd(), color });
     }
     // 플래시 (v0.102 보강): 주변 FLASH_R칸 안의 지도를 밝힌다 (탐험대가 쓸 때만, 층마다 처음 한 번). 그다음 원래 효과(명중률 낮추기)
@@ -2206,13 +2223,9 @@ const Dungeon = (() => {
     }
     return false;
   }
-  // 직선 기술·던지기가 닿는지 (벽 모서리는 지나간다)
   // 관통 기술이 이 방향으로 맞힐 적 수 (AI 점수용, 최소 1)
-  function pierceN(c, dir) {
-    let x = c.x, y = c.y, n = 0;
-    for (let i = 0; i < PROJ_RANGE; i++) { x += DIRS[dir][0]; y += DIRS[dir][1]; if (!openAt(x, y)) break; const t = creatureAt(x, y); if (t && hostileTo(c, t)) n++; }
-    return Math.max(1, n);
-  }
+  function pierceN(c, dir) { return Math.max(1, projectilePath(c, dir, true).targets.length); }
+  // 직선 기술·던지기가 닿는지 (벽 모서리는 지나간다)
   function lineClear(c, dir, dist) {
     let x = c.x, y = c.y;
     for (let i = 1; i < dist; i++) {
@@ -3411,19 +3424,35 @@ const Dungeon = (() => {
   }
   // 지금 실제로 쓰일 기술 (자동 전투·AI가 사거리를 판단할 때, v1.06): 와이드포스는 사이코필드에서 땅에 있으면 주변 범위
   // 자동 전투·AI가 고를 때 보는 기술: 와이드포스(사이코필드), 웨더볼(날씨에 따른 타입·위력 100, v1.13)
+  // 어시스트파워·기어오르기: 탐험대(리더·동료)는 실제로 칠 때와 같은 위력 (20 + 오른 랭크 합 × 20)으로 본다
   const liveMove = (c, id) => {
     const m = DATA.moves[id]; if (!m) return m;
+    const R = MOVE_RULES[id];
+    if (R?.pow === 'stored' && party(c)) return { ...m, p: powerFor(c, null, m, R) };
     if (id === EXPANDING_FORCE && CUR_TERRAIN === 'psychic' && grounded(c)) return { ...m, r: 'r' };
-    const wbT = MOVE_RULES[id]?.weatherBall && { sun: 10, rain: 11, sand: 6, snow: 15 }[weatherNow()];
+    const wbT = R?.weatherBall && { sun: 10, rain: 11, sand: 6, snow: 15 }[weatherNow()];
     return wbT ? { ...m, t: wbT, p: 100 } : m;
   };
+  // 목표를 고를 때와 점수를 매길 때 같은 사용 조건을 확인한다 (코골기·꿈먹기 포함).
+  function autoMove(p, tgt, m) {
+    if (m.pp <= 0 || moveOff(p, m.id) || selfKOBlocked(p, m.id) || repeatBlocked(p, m.id, D.turn)) return null;
+    const R = MOVE_RULES[m.id];
+    if ((p.status === 'slp') !== !!R?.needSleepSelf || (R?.needSleepTarget && tgt.status !== 'slp')) return null;
+    const mv = liveMove(p, m.id);
+    return p.tauntT && mv?.c === 1 ? null : mv;
+  }
   function canHitNow(p, f) {
     const dx = f.x - p.x, dy = f.y - p.y, dist = Math.max(Math.abs(dx), Math.abs(dy)), dir = dist ? dirIndex(dx, dy) : 0;
-    if (dist <= 2 && reachSlots(p).length && reachHit(p, f)) return true;
-    if (dist === 1) return diagOK(p.x, p.y, Math.sign(dx), Math.sign(dy));
-    const has = r => p.moves.some(m => m.pp > 0 && liveMove(p, m.id) && liveMove(p, m.id).r === r && liveMove(p, m.id).c !== 1);
-    if ((dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) && dist <= PROJ_RANGE && has('p') && lineClear(p, dir, dist)) return true;
-    return dist <= 3 && has('r') && los(p.x, p.y, f.x, f.y);
+    if (dist <= 2 && reachSlots(p).some(i => autoMove(p, f, p.moves[i])) && reachHit(p, f)) return true;
+    if (dist === 1 && diagOK(p.x, p.y, Math.sign(dx), Math.sign(dy))) return true;
+    const inLine = dist <= PROJ_RANGE && (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy));
+    if (!inLine && dist > 3) return false;
+    return p.moves.some(m => {
+      const mv = autoMove(p, f, m);
+      if (!mv || mv.c === 1) return false;
+      if (mv.r === 'p' && inLine) return projectilePath(p, dir, MOVE_RULES[m.id]?.pierce).targets.includes(f);
+      return mv.r === 'r' && dist <= 3 && los(p.x, p.y, f.x, f.y);
+    });
   }
   const approachPath = (p, f) => bfs(p.x, p.y, (x, y) => Math.max(Math.abs(x - f.x), Math.abs(y - f.y)) <= 1 && diagOK(x, y, Math.sign(f.x - x), Math.sign(f.y - y)), { blockMons: true, self: p, avoidTraps: true, passAllies: true, max: 1500 });
   const engageable = () => { const p = P(); return hostilesVisible().filter(f => canHitNow(p, f) || approachPath(p, f)); };
@@ -3437,9 +3466,25 @@ const Dungeon = (() => {
     let tgt = foes.filter(f => canHitNow(p, f)).sort((a, b) => cheb(a, p) - cheb(b, p))[0], path = null;
     if (!tgt) { for (const f of foes) { const ph = approachPath(p, f); if (ph && (!path || ph.len < path.len)) { path = ph; tgt = f; } } }
     const dx = tgt.x - p.x, dy = tgt.y - p.y, dist = Math.max(Math.abs(dx), Math.abs(dy));
+    const dir = dirIndex(dx, dy), aligned = dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy);
+    // 여러 적을 맞히는 기술은 각 상대의 상성·방어 등을 따로 반영해 더한다.
+    let area;
     const cands = [{ slot: -1, s: moveScore(p, tgt, NORMAL_ATTACK) }];
-    const dir = dirIndex(dx, dy), alignedT = dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy);
-    p.moves.forEach((m, i) => { if (m.pp > 0 && !moveOff(p, m.id) && !selfKOBlocked(p, m.id) && !repeatBlocked(p, m.id, D.turn)) { const mv = liveMove(p, m.id); cands.push({ slot: i, mv, s: moveScore(p, tgt, mv) * (mv.r === 'r' ? 1.1 : 1) * (MOVE_RULES[m.id]?.pierce && alignedT ? pierceN(p, dir) : 1) }); } });
+    p.moves.forEach((m, i) => {
+      const mv = autoMove(p, tgt, m); if (!mv) return;
+      const R = MOVE_RULES[m.id];
+      let targets;
+      if (mv.r === 'r') {
+        if (!area) area = areaTargets(p);
+        targets = area;
+      } else if (mv.r === 'p') {
+        if (!aligned || dist > PROJ_RANGE) return;
+        targets = projectilePath(p, dir, R?.pierce).targets;
+      } else if (mv.r === 'f' && R?.wide && dist === 1) targets = wideTargets(p, dir);
+      if (targets && !targets.includes(tgt)) return;
+      const s = targets ? targets.reduce((sum, t) => sum + moveScore(p, t, mv), 0) : moveScore(p, tgt, mv);
+      cands.push({ slot: i, mv, s });
+    });
     if (dist === 1 && diagOK(p.x, p.y, Math.sign(dx), Math.sign(dy))) {
       const best = cands.filter(c => c.slot < 0 || c.mv.r !== 's').sort((a, b) => b.s - a.s)[0];
       p.dir = dir;
@@ -3451,19 +3496,17 @@ const Dungeon = (() => {
       const rs = new Set(reachSlots(p)), best = cands.filter(c => c.slot >= 0 && rs.has(c.slot)).sort((a, b) => b.s - a.s)[0];
       if (best && best.s > 0) { p.dir = dir; act({ t: 'skill', slot: best.slot, autoFace: false }); return; }
     }
-    const aligned = dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy);
-    if (aligned && dist <= PROJ_RANGE && lineClear(p, dir, dist)) {
-      const best = cands.filter(c => c.slot >= 0 && c.mv.r === 'p').sort((a, b) => b.s - a.s)[0];
-      if (best && best.s > 0) { p.dir = dir; act({ t: 'skill', slot: best.slot, autoFace: false }); return; }
+    // 직선·범위 기술이 동점이면 남은 PP가 많은 쪽, 그다음 앞 칸의 기술을 고른다.
+    const ranged = cands.filter(c => c.s > 0 && (c.mv?.r === 'p' || c.mv?.r === 'r'))
+      .sort((a, b) => b.s - a.s || p.moves[b.slot].pp - p.moves[a.slot].pp || a.slot - b.slot)[0];
+    if (!ranged || ranged.s < cands[0].s) {   // 일반 공격보다 약하면 다가간다. 길이 없으면 닿는 기술이라도 쓴다.
+      const go = path || approachPath(p, tgt);
+      if (go) { act({ t: 'move', dir: dirIndex(go.fx - p.x, go.fy - p.y) }); return; }
     }
-    if (dist <= 3 && los(p.x, p.y, tgt.x, tgt.y)) {
-      const best = cands.filter(c => c.slot >= 0 && c.mv.r === 'r').sort((a, b) => b.s - a.s)[0];
-      if (best && best.s > cands[0].s) { act({ t: 'skill', slot: best.slot, autoFace: false }); return; }
+    if (ranged) {
+      if (ranged.mv.r === 'p') p.dir = dir;
+      act({ t: 'skill', slot: ranged.slot, autoFace: false });
     }
-    const go = path || approachPath(p, tgt);   // 닿는 기술이 마땅치 않으면 걸어서 다가간다
-    if (go) { act({ t: 'move', dir: dirIndex(go.fx - p.x, go.fy - p.y) }); return; }
-    const any = cands.filter(c => c.slot >= 0 && c.s > 0 && ((c.mv.r === 'p' && aligned && dist <= PROJ_RANGE && lineClear(p, dir, dist)) || (c.mv.r === 'r' && dist <= 3 && los(p.x, p.y, tgt.x, tgt.y)))).sort((a, b) => b.s - a.s)[0];
-    if (any) { if (any.mv.r === 'p') p.dir = dir; act({ t: 'skill', slot: any.slot, autoFace: false }); }   // 걸어갈 수 없으면 닿는 기술이라도
   }
 
   // ───────────────────────── 렌더링 ─────────────────────────
