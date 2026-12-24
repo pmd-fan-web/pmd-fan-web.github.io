@@ -55,7 +55,7 @@ const Sound = (() => {
     if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq * o.slide), t + dur);
     const v = o.vol ?? 0.3;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(v, t + Math.min(0.01, dur / 4));
+    g.gain.exponentialRampToValueAtTime(v, t + (o.att ? Math.min(o.att, dur * 0.7) : Math.min(0.01, dur / 4)));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(g); g.connect(o.dest || sfxBus);
     osc.start(t); osc.stop(t + dur + 0.02);
@@ -73,7 +73,9 @@ const Sound = (() => {
     src.buffer = noiseBuf;
     f.type = o.filter || 'lowpass'; f.frequency.setValueAtTime(o.freq || 2000, t);
     if (o.sweep) f.frequency.exponentialRampToValueAtTime(o.sweep, t + dur);
-    g.gain.setValueAtTime(o.vol ?? 0.3, t);
+    if (o.q) f.Q.value = o.q;
+    if (o.att) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol ?? 0.3, t + Math.min(o.att, dur * 0.7)); }   // att: 서서히 커지는 시간
+    else g.gain.setValueAtTime(o.vol ?? 0.3, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f); f.connect(g); g.connect(o.dest || sfxBus);
     src.start(t); src.stop(t + dur + 0.02);
@@ -86,6 +88,10 @@ const Sound = (() => {
     super() { noise(0.14, { freq: 3000, vol: 0.4 }); tone(320, 0.14, { type: 'sawtooth', slide: 0.4, vol: 0.2 }); tone(640, 0.08, { vol: 0.12, at: 0.03 }); },
     crit()  { noise(0.16, { freq: 4000, vol: 0.4 }); tone(900, 0.1, { type: 'square', slide: 0.6, vol: 0.18 }); tone(1200, 0.12, { vol: 0.15, at: 0.06 }); },
     hurt()  { noise(0.12, { freq: 1200, vol: 0.35 }); tone(140, 0.14, { type: 'sawtooth', slide: 0.6, vol: 0.2 }); },
+    // 기술 효과음(js/movesfx.js)이 날 때 덧붙이는 짧은 소리: 효과 굉장·급소·내가 맞음
+    super2() { tone(640, 0.12, { type: 'square', slide: 1.5, vol: 0.13, at: 0.03 }); },
+    crit2()  { tone(1200, 0.12, { type: 'square', slide: 0.7, vol: 0.15 }); tone(1600, 0.12, { vol: 0.11, at: 0.05 }); },
+    hurt2()  { tone(150, 0.15, { type: 'sawtooth', slide: 0.55, vol: 0.2 }); },
     miss()  { noise(0.15, { filter: 'highpass', freq: 3000, sweep: 800, vol: 0.12 }); },
     faint() { tone(440, 0.35, { type: 'triangle', slide: 0.25, vol: 0.25 }); },
     down()  { arp([67, 63, 60, 55], 0.16, { type: 'triangle', vol: 0.25, len: 0.3 }); },
@@ -118,6 +124,20 @@ const Sound = (() => {
     if (t - (lastPlay[name] || 0) < 45) return;   // 같은 소리가 한꺼번에 겹치지 않게
     lastPlay[name] = t;
     SFX[name]();
+  }
+
+  // 음들을 겹쳐 지금 바로 낸다 (기술 효과음, js/movesfx.js). list: { noise, at, dur, vol, … }, m: 음높이·길이·음량 배율
+  // id: 같은 id는 45ms 안에 겹쳐 내지 않는다
+  function layers(id, list, m) {
+    if (set().sfx === false || document.hidden || !unlocked || !ctx()) return;
+    const key = 'fx:' + id, t = performance.now();
+    if (t - (lastPlay[key] || 0) < 45) return;
+    lastPlay[key] = t;
+    const hz = f => clamp(f * m.pitch, 20, 16000);
+    for (const l of list) {
+      const o = { ...l, at: l.at * m.len, vol: l.vol * m.vol, freq: hz(l.freq), sweep: l.sweep && hz(l.sweep), att: l.att && l.att * m.len };
+      if (l.noise) noise(l.dur * m.len, o); else tone(o.freq, l.dur * m.len, o);
+    }
   }
 
   // ── 배경음: 키(장소)마다 정해진 무작위 멜로디를 만들어 반복한다 ──
@@ -434,5 +454,5 @@ const Sound = (() => {
   }
   ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, unlock, { capture: true }));
 
-  return { play, bgm, title, town, dungeon, boss, special, scene, fanfare, refresh, importMusic, removeMusic, loopInfo, previewLoop, endPreview, setLoop, get uploaded() { return uploadedKeys; }, get playingFile() { return fileUrl; }, get player() { return player; } };
+  return { play, layers, bgm, title, town, dungeon, boss, special, scene, fanfare, refresh, importMusic, removeMusic, loopInfo, previewLoop, endPreview, setLoop, get uploaded() { return uploadedKeys; }, get playingFile() { return fileUrl; }, get player() { return player; } };
 })();

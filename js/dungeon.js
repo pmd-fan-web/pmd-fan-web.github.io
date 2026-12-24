@@ -930,6 +930,12 @@ const Dungeon = (() => {
     if (visible) T.cursor = start + dur;
     return start;
   }
+  // 주변 기술의 범위: c 둘레 r칸 안에서 닿는 칸들 [x, y, 거리] (이펙트용)
+  function areaTiles(c, r) {
+    const out = [];
+    for (let y = c.y - r; y <= c.y + r; y++) for (let x = c.x - r; x <= c.x + r; x++) if ((x !== c.x || y !== c.y) && openAt(x, y) && los(c.x, c.y, x, y)) out.push([x, y, Math.max(Math.abs(x - c.x), Math.abs(y - c.y))]);
+    return out;
+  }
   function popup(c, text, color, at, size) { D.popups.push({ x: c.x, y: c.y, text, color, at, size }); }
   // 체력바는 데미지 숫자가 뜨는 순간에 맞춰 줄인다 (v0.93): HP는 계산할 때 바로 바뀌지만, 연출은 차례로 나오므로
   //  바뀐 시각(at)과 바뀌기 전 HP를 남겨 두고, 아직 그 시각이 안 됐으면 바뀌기 전 HP를 보여 준다
@@ -1043,7 +1049,7 @@ const Dungeon = (() => {
     }
     user.charging = null;
     const anim = slot < 0 || move.r === 'f' ? 'Attack' : 'Shoot';
-    const dur = clamp(Sprites.animLength(looksOf(user), anim, user.shiny) * 0.75, 200, 460) * spd();
+    const dur = (clamp(Sprites.animLength(looksOf(user), anim, user.shiny) * 0.75, 200, 460) + (visible ? MoveFx.extra(mid) : 0)) * spd();   // 힘을 모으는 기술은 동작이 조금 길다
     const t0 = schedAction(user, anim, dur);
     const hitAt = t0 + dur * 0.55;
     if (slot >= 0 && visible) log(L(`${nm(user)}의 ${move.n}!`, `${nm(user)} used ${move.n}!`), t0);
@@ -1081,12 +1087,14 @@ const Dungeon = (() => {
         if (t) { if (hostileTo(user, t)) targets = [t]; break; }
       }
       if (R.pierce && targets.length) { x = targets[targets.length - 1].x; y = targets[targets.length - 1].y; }
-      D.fx.push({ kind: 'proj', x0: user.x, y0: user.y, x1: R.pierce ? x : targets[0]?.x ?? x, y1: R.pierce ? y : targets[0]?.y ?? y, at: t0 + dur * 0.3, dur: dur * 0.3, color });
+      const ex = R.pierce ? x : targets[0]?.x ?? x, ey = R.pierce ? y : targets[0]?.y ?? y;
+      if (!MoveFx.shoot(D.fx, mid, user, ex, ey, t0, hitAt - t0, spd(), visible)) D.fx.push({ kind: 'proj', x0: user.x, y0: user.y, x1: ex, y1: ey, at: t0 + dur * 0.3, dur: dur * 0.3, color });
     } else if (move.r === 'r') {
       const pool = [D.player, ...D.mons].filter(t => t && t.hp > 0);
       targets = pool.filter(t => hostileTo(user, t) && Math.max(Math.abs(t.x - user.x), Math.abs(t.y - user.y)) <= 3 && los(user.x, user.y, t.x, t.y));
-      D.fx.push({ kind: 'ring', x: user.x, y: user.y, at: t0 + dur * 0.3, dur: 350 * spd(), color });
+      if (!MoveFx.ready(mid)) D.fx.push({ kind: 'ring', x: user.x, y: user.y, at: t0 + dur * 0.3, dur: 350 * spd(), color });
     }
+    if (visible) MoveFx.hit(D.fx, mid, user, targets, hitAt, spd(), move.r === 'r' && MoveFx.ready(mid) ? areaTiles(user, 3) : null);   // 기술마다의 이펙트 (js/movefx.js)
     // 플래시 (v0.102 보강): 주변 FLASH_R칸 안의 지도를 밝힌다 (탐험대가 쓸 때만, 층마다 처음 한 번). 그다음 원래 효과(명중률 낮추기)
     if (R.mapAll && party(user) && !D.mapLit) { D.mapLit = true; for (let y = Math.max(0, user.y - FLASH_R); y <= Math.min(D.h - 1, user.y + FLASH_R); y++) for (let x = Math.max(0, user.x - FLASH_R); x <= Math.min(D.w - 1, user.x + FLASH_R); x++) D.explored[idx(x, y)] = 1; log(L(`번쩍! 주변이 밝아졌다! (주변 ${FLASH_R}칸의 지도를 밝혔다)`, `Flash! The area lit up! (Revealed the map within ${FLASH_R} tiles)`), hitAt); D.fx.push({ kind: 'ring', x: user.x, y: user.y, at: hitAt, dur: 600 * spd(), color: '#fff8c0' }); }
     // 맞은 자리 이펙트 (원작 이펙트가 있는 타입의 공격 기술)
@@ -1097,18 +1105,18 @@ const Dungeon = (() => {
         c => Math.max(Math.abs(c.x - user.x), Math.abs(c.y - user.y)) <= TEAM_RANGE && los(user.x, user.y, c.x, c.y), front);
       if (!t) { fail(L('그러나 회복할 같은 편이 없었다!', 'But there was no ally to heal!')); afterUse(); return; }
       const h = user.boss ? Math.min(move.h, BOSS_HEAL_MAX) : move.h;
+      if (!MoveFx.aura(D.fx, mid, t, hitAt, spd(), t.player || seen(t))) D.fx.push({ kind: 'ring', x: t.x, y: t.y, at: hitAt, dur: 300 * spd(), color: '#fff6a0' });
       heal(t, Math.floor(t.maxhp * h / 100), hitAt);
-      D.fx.push({ kind: 'ring', x: t.x, y: t.y, at: hitAt, dur: 300 * spd(), color: '#fff6a0' });
       if (mastery) addMastery(user, user.moves[slot]);
       afterUse(); return;
     }
-    if (move.r === 's') { applySelf(user, move, hitAt, R); if (mastery) addMastery(user, user.moves[slot]); afterUse(); return; }
+    if (move.r === 's') { applySelf(user, move, hitAt, R, mid); if (mastery) addMastery(user, user.moves[slot]); afterUse(); return; }
     if (!targets.length) {
       if (slot >= 0 && visible) log(L('그러나 아무도 맞지 않았다...', 'But it hit no one...'), hitAt);
       user.lastMissed = true; afterUse(); return;
     }
     if (R.delay) {
-      for (const t of targets) D.delayed.push({ at: D.turn + R.delay, user, t, move });
+      for (const t of targets) { D.delayed.push({ at: D.turn + R.delay, user, t, move }); MoveSfx.struck(D.fx, t, 'hit', hitAt); }
       log(L(`${jo(nm(user), '은')} 미래로 공격을 보냈다!`, `${nm(user)} foresaw an attack!`), hitAt);
       if (mastery) addMastery(user, user.moves[slot]);
       afterUse(); return;
@@ -1244,10 +1252,13 @@ const Dungeon = (() => {
       const ec = r.crit ? (r.eff > 1 ? 'crit super' : 'crit') : r.eff > 1 ? 'super' : r.eff < 1 ? 'weak' : undefined;
       const et = effText(r.eff); if (et) log(et, at, r.eff > 1 ? 'super' : 'weak');
       log(L(`${jo(nm(tgt), '은')} ${total}의 데미지를 입었다.`, `${nm(tgt)} took ${total} damage.`) + (hits - blocked > 1 ? L(` (${hits - blocked}회)`, ` (${hits - blocked} hits)`) : ''), at, ec);
-      if (total > 0) Sound.play(tgt.player ? 'hurt' : r.crit ? 'crit' : r.eff > 1 ? 'super' : r.eff < 1 ? 'weak' : 'hit', at);
+      const snd = tgt.player ? 'hurt' : r.crit ? 'crit' : r.eff > 1 ? 'super' : r.eff < 1 ? 'weak' : 'hit';
+      const own = total > 0 ? MoveSfx.struck(D.fx, tgt, snd, at) : snd;   // 기술의 소리가 있으면 기본 타격음 대신 그것이 난다 (js/movesfx.js)
+      if (total > 0) Sound.play(own, at);
       const hpBefore = tgt.hp;
       const perHit = parts.length > 1 && !R.falseSwipe && !R.comeuppance;
-      if (perHit) parts.forEach((d, i) => { if (i) Sound.play('hit', at + i * 140); popup(tgt, String(d), r.eff > 1 ? '#ffb02e' : r.eff < 1 ? '#8ea6c8' : tgt.player ? '#ff8a8a' : '#fff', at + i * 140, r.eff < 1 ? 'small' : undefined); });
+      if (parts.length > 1) MoveFx.again(D.fx, tgt, parts.length);   // 연속기: 맞은 횟수만큼 타격 이펙트를 되풀이한다
+      if (perHit) parts.forEach((d, i) => { if (i && own === snd) Sound.play('hit', at + i * MoveFx.AGAIN); popup(tgt, String(d), r.eff > 1 ? '#ffb02e' : r.eff < 1 ? '#8ea6c8' : tgt.player ? '#ff8a8a' : '#fff', at + i * MoveFx.AGAIN, r.eff < 1 ? 'small' : undefined); });
       if (total > 0) damage(tgt, total, user, at, r.eff, r.crit, hits > 1, perHit);
       const dealt = Math.max(0, hpBefore - Math.max(0, tgt.hp));   // 실제로 깎인 HP
       if (move.dr && dealt > 0) {
@@ -1361,7 +1372,7 @@ const Dungeon = (() => {
     }
     if (A.magician && party(user) && Math.random() < 0.1) { const id = weighted(dropTable(D.dropLv, D.dg)); if (addToBag(id)) abLog(user, L(`${jo(ITEMS[id].n, '을')} 손에 넣었다!`, `Got ${ITEMS[id].n}!`), at); }
   }
-  function applySelf(user, move, at, R = {}) {
+  function applySelf(user, move, at, R = {}, mid = 0) {
     if (R.setTerrain) {
       if (D.terrain === R.setTerrain && D.terrainT > TERRAIN_TURNS / 2) log(L(`그러나 이미 ${TERRAINS[R.setTerrain].n}이다!`, `But it's already ${TERRAINS[R.setTerrain].n}!`), at);
       else setTerrain(R.setTerrain, user, at, true);   // 절반 넘게 지났으면 다시 깔아 턴을 늘린다
@@ -1391,6 +1402,7 @@ const Dungeon = (() => {
     const who = R.team ? [D.player, ...D.mons].filter(t => t && t.hp > 0 && !t.npc && (t === user || (!hostileTo(user, t)
       && Math.max(Math.abs(t.x - user.x), Math.abs(t.y - user.y)) <= TEAM_RANGE && los(user.x, user.y, t.x, t.y)))) : [user];
     for (const t of who) {
+      if (!MoveFx.aura(D.fx, mid, t, at, spd(), t.player || seen(t))) D.fx.push({ kind: 'ring', x: t.x, y: t.y, at, dur: 300 * spd(), color: '#fff6a0' });
       if (move.h > 0) {
         // 날씨에 따라 회복량이 바뀌는 기술 (js/moverules.js)
         const w = abilityOf(user).megaSol ? 'sun' : weatherNow();   // 메가솔라: 늘 쾌청처럼
@@ -1405,7 +1417,6 @@ const Dungeon = (() => {
       }
       if (R.cure && t.status) { t.status = null; t.statusT = 0; log(L(`${nm(t)}의 상태 이상이 나았다!`, `${nm(t)}'s status condition was cured!`), at); }
       if (R.screen) { screenKeys(R).forEach(k => { t[k] = SCREEN_TURNS; }); log(L(`${nm(t)}에게 ${jo(SCREEN_NAME[R.screen], '이')} 생겼다! (${SCREEN_TURNS}턴)`, `${SCREEN_NAME[R.screen]} protects ${nm(t)}! (${SCREEN_TURNS} turns)`), at); }
-      D.fx.push({ kind: 'ring', x: t.x, y: t.y, at, dur: 300 * spd(), color: '#fff6a0' });
     }
   }
   // 벽 기술이 거는 효과: phys 리플렉터 / spec 빛의장막 / both 오로라베일 (둘 다)
@@ -1417,7 +1428,7 @@ const Dungeon = (() => {
     const before = c.hp; c.hp = Math.min(c.maxhp, c.hp + amt);
     if (c.hp !== before) noteHp(c, at, before);
     if (party(c) && c.hp > before) runStat(c).heal += c.hp - before;
-    if (c.hp > before) { if (c.player) Sound.play('heal', at); popup(c, '+' + (c.hp - before), '#7f7', at); log(L(`${jo(nm(c), '은')} HP를 ${c.hp - before} 회복했다.`, `${nm(c)} recovered ${c.hp - before} HP.`), at); }
+    if (c.hp > before) { if (c.player) Sound.play(MoveSfx.struck(D.fx, c, 'heal', at), at); popup(c, '+' + (c.hp - before), '#7f7', at); log(L(`${jo(nm(c), '은')} HP를 ${c.hp - before} 회복했다.`, `${nm(c)} recovered ${c.hp - before} HP.`), at); }
   }
   // src: 능력 변화를 일으킨 쪽 (상대가 떨어뜨렸는지 판정)
   function statChange(c, st, ch, at, src, turns) {
@@ -1440,7 +1451,7 @@ const Dungeon = (() => {
       log(L(`${nm(c)}의 ${jo(STAT_NAMES[st], '은')} 더 이상 ${ch > 0 ? '오르지' : '떨어지지'} 않는다! (지속 시간 갱신)`, `${nm(c)}'s ${STAT_NAMES[st]} won't go any ${ch > 0 ? 'higher' : 'lower'}! (Duration renewed)`), at); return;
     }
     c.stages[st] = nv; stageTimer(c, st, turns);
-    if (c.player || seen(c)) Sound.play(ch > 0 ? 'up' : 'down2', at);
+    if (c.player || seen(c)) Sound.play(MoveSfx.struck(D.fx, c, ch > 0 ? 'up' : 'down2', at), at);
     log(L(`${nm(c)}의 ${jo(STAT_NAMES[st], '이')}${Math.abs(ch) > 1 ? ' 크게' : ''} ${ch > 0 ? '올라갔다!' : '떨어졌다!'}`, `${nm(c)}'s ${STAT_NAMES[st]} ${ch > 0 ? 'rose' : 'fell'}${Math.abs(ch) > 1 ? ' sharply' : ''}!`), at);
     if (ch < 0 && byFoe && A.defiant) { abLog(c, L('능력이 떨어져서 오기가 생겼다!', 'Its lowered stats fired it up!'), at); statChange(c, A.defiant, 2, at, c); }
   }
@@ -1470,7 +1481,7 @@ const Dungeon = (() => {
     const msg = L({ psn: '독에 걸렸다!', brn: '화상을 입었다!', par: '마비되었다!', slp: '잠들어 버렸다!', frz: '얼어붙었다!', cnf: '혼란에 빠졌다!' }, { psn: 'was poisoned!', brn: 'was burned!', par: 'is paralyzed!', slp: 'fell asleep!', frz: 'was frozen solid!', cnf: 'became confused!' })[kind];
     log(L(`${jo(nm(c), '은')} ${msg}`, `${nm(c)} ${msg}`), at, 'st-' + kind);
     popup(c, STATUS_NAMES[kind], STATUS_COLORS[kind], at + 120, 'small');
-    if (c.player || seen(c)) Sound.play('status', at);
+    if (c.player || seen(c)) Sound.play(MoveSfx.struck(D.fx, c, 'status', at), at);
     if (abilityOf(c).synchronize && src && src !== c && ['psn', 'brn', 'par'].includes(kind) && !src.status) {
       abLog(c, L('상태이상을 되돌려 보냈다!', 'Passed the status condition back!'), at); inflict(src, kind, at, false, null);
     }
@@ -3646,7 +3657,7 @@ const Dungeon = (() => {
       } else if (f.kind === 'ring') {
         ctx.strokeStyle = f.color; ctx.globalAlpha = 1 - k; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(f.x * TILE + TILE / 2 - ox, f.y * TILE + TILE / 2 - oy, 6 + k * 60, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
-      }
+      } else MoveFx.draw(ctx, f, t, k, ox, oy);   // 기술 이펙트 (그림 시트·번쩍임)
     }
     D.fx = D.fx.filter(f => t < f.at + f.dur);
     drawWeather(t, W, H);
@@ -4669,7 +4680,7 @@ const Dungeon = (() => {
     ROGUE_LEARNER = r.mode === 'rogue' ? (r.p.rsp || r.p.sp) : null;   // 로그라이크: 들어간 포켓몬이 배울 수 있는 기술머신만 나온다
     updateKeyHints();
     run = r; LOG.length = 0; hudCache = logCache = moveCache = quickCache = '';
-    Gfx.preload();
+    Gfx.preload(); MoveFx.preload();
     Sprites.load(r.p.sp, r.p.shiny);
     newFloor();
     if (!rafId) render();
