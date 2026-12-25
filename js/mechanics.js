@@ -357,9 +357,9 @@ function moveScore(att, def, move) {
 }
 
 function effText(eff) {
-  if (eff === 0) return '효과가 없는 것 같다...';
-  if (eff > 1) return '효과가 굉장했다!';
-  if (eff < 1) return '효과가 별로인 것 같다...';
+  if (eff === 0) return L('효과가 없는 것 같다...', 'It had no effect...');
+  if (eff > 1) return L('효과가 굉장했다!', "It's super effective!");
+  if (eff < 1) return L('효과가 별로인 것 같다...', "It's not very effective...");
   return '';
 }
 
