@@ -2318,7 +2318,7 @@ const Dungeon = (() => {
     }
     // 동료는 상대에게 가장 효과적인 공격을 고른다 (면역·흡수되는 기술은 쓰지 않는다). 적은 지금처럼 무작위
     const score = o => moveScore(e, p, o.m) * (MOVE_RULES[o.id]?.pierce && (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) ? pierceN(e, dirIndex(dx, dy)) : 1);   // 관통기: 한 줄의 적 수만큼
-    const best = list => list.map(o => ({ o, s: score(o) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s)[0]?.o;
+    const best = list => list.map(o => ({ o, s: score(o) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s || b.o.pp - a.o.pp)[0]?.o;   // 같으면 남은 PP가 많은 기술
     if ((e.ally || smartFoes()) && sees && dist === 1 && diagOK(e.x, e.y, Math.sign(dx), Math.sign(dy))) {
       const dir = confuse(e, dirIndex(dx, dy));
       const status = usable.filter(o => o.m.c === 1 && worthUsing(e, p, o.m));
@@ -3694,21 +3694,22 @@ const Dungeon = (() => {
       const s = targets ? targets.reduce((sum, t) => sum + moveScore(p, t, mv), 0) : moveScore(p, tgt, mv);
       cands.push({ slot: i, mv, s });
     });
+    // 동점이면 남은 PP가 많은 쪽 (일반 공격은 PP가 들지 않아 가장 먼저), 그다음 앞 칸의 기술을 고른다.
+    const ppLeft = c => c.slot < 0 ? Infinity : p.moves[c.slot].pp;
+    const better = (a, b) => b.s - a.s || ppLeft(b) - ppLeft(a) || a.slot - b.slot;
     if (dist === 1 && diagOK(p.x, p.y, Math.sign(dx), Math.sign(dy))) {
-      const best = cands.filter(c => c.slot < 0 || c.mv.r !== 's').sort((a, b) => b.s - a.s)[0];
+      const best = cands.filter(c => c.slot < 0 || c.mv.r !== 's').sort(better)[0];
       p.dir = dir;
       act(best.slot < 0 ? { t: 'attack' } : { t: 'skill', slot: best.slot, autoFace: false });
       return;
     }
     // 선공기 (v0.102 보강): 2칸 앞이면 다가가지 않고 바로, 벽 모서리 너머 바로 옆 대각선도
     if (dist <= 2 && reachHit(p, tgt)) {
-      const rs = new Set(reachSlots(p)), best = cands.filter(c => c.slot >= 0 && rs.has(c.slot)).sort((a, b) => b.s - a.s)[0];
+      const rs = new Set(reachSlots(p)), best = cands.filter(c => c.slot >= 0 && rs.has(c.slot)).sort(better)[0];
       if (best && best.s > 0) { p.dir = dir; act({ t: 'skill', slot: best.slot, autoFace: false }); return; }
     }
-    // 직선·범위 기술이 동점이면 남은 PP가 많은 쪽, 그다음 앞 칸의 기술을 고른다.
-    const ranged = cands.filter(c => c.s > 0 && (c.mv?.r === 'p' || c.mv?.r === 'r'))
-      .sort((a, b) => b.s - a.s || p.moves[b.slot].pp - p.moves[a.slot].pp || a.slot - b.slot)[0];
-    if (!ranged || ranged.s < cands[0].s) {   // 일반 공격보다 약하면 다가간다. 길이 없으면 닿는 기술이라도 쓴다.
+    const ranged = cands.filter(c => c.s > 0 && (c.mv?.r === 'p' || c.mv?.r === 'r')).sort(better)[0];
+    if (!ranged || ranged.s <= cands[0].s) {   // 일반 공격보다 낫지 않으면 PP를 아끼고 다가간다. 길이 없으면 닿는 기술이라도 쓴다.
       const go = path || approachPath(p, tgt);
       if (go) { act({ t: 'move', dir: dirIndex(go.fx - p.x, go.fy - p.y) }); return; }
     }
