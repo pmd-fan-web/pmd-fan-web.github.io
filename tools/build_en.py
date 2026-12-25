@@ -3,6 +3,7 @@
 #   csv: move_names, move_flavor_text, ability_names, ability_flavor_text, item_names, type_names
 #   (https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv)
 # 설명은 tools_build_data.py처럼 가장 최근 버전 그룹의 글을 쓴다. 게임 전용 기술·특성·도구는 en_manual.json
+# 본편에서 삭제된 기술은 최신 글이 '사용할 수 없는 기술' 안내문이라 건너뛰고 그 전의 진짜 설명을 쓴다 (oldmoves.js에서 되살린 기술)
 import csv, json, os, sys, re
 src = sys.argv[1]
 R = lambda f: list(csv.DictReader(open(os.path.join(src, f + '.csv'), encoding='utf8')))
@@ -12,12 +13,14 @@ man = json.load(open('tools/en_manual.json', encoding='utf-8'))
 
 def names(f, key):
     return {int(r[key]): r['name'] for r in R(f) if r['local_language_id'] == '9'}
+UNUSABLE = 'recommended that this move is forgotten'
 def flavor(f, key):
     out = {}
     for r in R(f):
         if r['language_id'] != '9': continue
-        k, vg = int(r[key]), int(r['version_group_id'])
-        if k not in out or vg >= out[k][0]: out[k] = (vg, ' '.join(r['flavor_text'].split()))
+        k, vg, text = int(r[key]), int(r['version_group_id']), ' '.join(r['flavor_text'].split())
+        if UNUSABLE in text: continue
+        if k not in out or vg >= out[k][0]: out[k] = (vg, text)
     return {k: v[1] for k, v in out.items()}
 
 mn, mf = names('move_names', 'move_id'), flavor('move_flavor_text', 'move_id')
