@@ -1,5 +1,5 @@
 {
-  "_note": "영어 번역 중 직접 쓴 것 (tools/build_en.py가 PokeAPI 영어 이름·설명과 합쳐 js/lang_en.js를 만든다). items: 도구 이름·설명 / moves·abilities: PokeAPI에 없는 게임 전용",
+  "_note": "영어 번역 중 직접 쓴 것 (tools/build_en.py가 PokeAPI 영어 이름·설명과 합쳐 js/lang_en.js를 만든다). items: 도구 이름·설명 / moves·abilities: PokeAPI에 없는 게임 전용, 던전에 맞게 고친 설명",
   "items": {
     "oran": ["Oran Berry", "Restores 50 HP."],
     "sitrus": ["Sitrus Berry", "Restores half of max HP."],
@@ -148,6 +148,7 @@
     "icyrock": ["Icy Rock", null]
   },
   "moves": {
+    "237": ["Hidden Power", "The user attacks by unleashing a hidden power all its own. (Normal type in dungeons)"],
     "2001": ["Horizontal Slash", "Slashes the foe in front and the two diagonal tiles beside it (3 tiles) at once. Typeless, so type matchups do not apply."],
     "2002": ["Vacuum Slash", "Slashes every foe around (within 3 tiles) with a vacuum blade. Low power, but typeless, so type matchups do not apply."]
   },
