@@ -1965,10 +1965,10 @@ const Dungeon = (() => {
     return best;
   }
 
-  // 따라와: 리더와 이보다 멀어지면 싸움보다 합류가 먼저다 (가로 10칸 방의 끝에서 끝까지 근접 공격이 닿는 거리)
-  const ALLY_FOLLOW_RANGE = 8;
+  // 따라와: 리더에게서 이 거리 안의 적과 싸우고, 자기가 이만큼 멀어지면 합류가 먼저다 (크게 하면 더 적극적으로 싸운다)
+  const ALLY_FOLLOW_RANGE = 7;
   function tooFarFromLeader(a, at = a) {
-    return a.ally && tacticOf(a) === 'follow' && cheb(at, P()) > ALLY_FOLLOW_RANGE;
+    return a.ally && tacticOf(a) === 'follow' && cheb(at, P()) >= ALLY_FOLLOW_RANGE;
   }
 
   // 발견한 함정은 동료도 밟지 않는다
@@ -2073,10 +2073,8 @@ const Dungeon = (() => {
   function aiTarget(e) {
     if (e.ally) {
       const lead = P(), t = tacticOf(e);
-      // 따라와: 리더나 동료(자기 포함) 가까이 온 적을 가까운 것부터 처리한 뒤 다시 따라간다
-      const near = m => cheb(m, lead) <= 5 || allies().some(a => cheb(m, a) <= 4);
       const ok = {
-        follow: m => seen(m) && (near(m) || (m.hitParty != null && D.turn - m.hitParty <= 5)),   // 가까이 온 적 + 최근에 탐험대를 공격한 적 (멀리서 쏘는 적, 물러나는 리더를 쫓는 적)
+        follow: m => seen(m) && (cheb(m, lead) <= ALLY_FOLLOW_RANGE || (m.hitParty != null && D.turn - m.hitParty <= 5)),   // 리더 가까이 온 적 + 최근에 탐험대를 공격한 적 (멀리서 쏘는 적, 물러나는 리더를 쫓는 적)
         free: m => seen(m) || (cheb(m, e) <= ALLY_SIGHT && los(e.x, e.y, m.x, m.y)),
         wait: m => cheb(m, e) <= 1,
         attack: m => seen(m) || (cheb(m, e) <= ALLY_SIGHT_FAR && los(e.x, e.y, m.x, m.y)),
@@ -2344,7 +2342,7 @@ const Dungeon = (() => {
     // 동료: 지금 닿는 가장 좋은 공격을 쓰고, 없으면 쏠 수 있는 자리로 한 걸음 옮긴다
     // 합류 거리 끝에서는 그 밖의 적을 쫓아 나가지 않고 제자리에서만 싸운다 (쫓아갔다 되돌아오기를 되풀이하지 않게)
     const holdPosition = regroup || (e.ally && tacticOf(e) === 'follow'
-      && cheb(e, P()) === ALLY_FOLLOW_RANGE && cheb(p, P()) > ALLY_FOLLOW_RANGE);
+      && cheb(e, P()) === ALLY_FOLLOW_RANGE - 1 && cheb(p, P()) >= ALLY_FOLLOW_RANGE);
     if (e.ally && sees && !e.moveOnly) {
       const attack = bestAllyAttack(e, p, usable);
       if (attack && (nerve === 1 || Math.random() < nerve)) {
