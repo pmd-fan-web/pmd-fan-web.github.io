@@ -3335,8 +3335,9 @@ const Dungeon = (() => {
   function startAuto(kind, extra = {}) {
     if (!D || D.dead) return;
     // O: 적이 보이면 자동 전투 한 턴 (예전 Tab), 아니면 자동 이동 (적을 만나면 멈춘다)
-    if (kind !== 'fight' && enemiesNearby(kind)) {
-      if (kind === 'explore') { autoFight(); return; }   // 닿지 않는 적(웅덩이 위 등)만 보이면 그냥 자동 이동
+    const scan = kind === 'fight' ? null : autoScan();
+    if (scan && enemiesNearby(kind, scan)) {
+      if (kind === 'explore') { autoFight(scan); return; }   // 닿지 않는 적(웅덩이 위 등)만 보이면 그냥 자동 이동
       log(L('근처에 적이 있어서 할 수 없다!', "Can't do that with enemies nearby!"), now()); return;
     }
     if (kind === 'rest' && P().hp >= P().maxhp && !P().status) { log(L('휴식할 필요가 없다.', 'No need to rest.'), now()); return; }
@@ -3455,14 +3456,20 @@ const Dungeon = (() => {
   }
   const canBasic = p => !p.charging && p.status !== 'slp';
   const adjacent = (p, f) => cheb(p, f) === 1 && diagOK(p.x, p.y, Math.sign(f.x - p.x), Math.sign(f.y - p.y));
+  // 한 명령 안에서만 적 발견과 공격 선택 결과를 공유한다. 다음 턴에는 적과 기술을 다시 확인한다.
+  function autoScan() {
+    return { foes: hostilesVisible(), attacks: new Map(), areaScores: [] };
+  }
   // 지금 쓸 수 있고 실제 타격 대상 중 하나 이상에게 피해를 줄 수 있는 공격만 남긴다.
-  function autoAttacks(p, tgt) {
+  function autoAttacks(p, tgt, scan = autoScan()) {
+    if (scan.attacks.has(tgt)) return scan.attacks.get(tgt);
+    const cands = [];
+    scan.attacks.set(tgt, cands);
     const dx = tgt.x - p.x, dy = tgt.y - p.y, dist = Math.max(Math.abs(dx), Math.abs(dy));
     const inLine = dist <= PROJ_RANGE && (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy));
-    if (!inLine && dist > 3) return [];
-    const dir = dirIndex(dx, dy), melee = adjacent(p, tgt), cands = [];
+    if (!inLine && dist > 3) return cands;
+    const dir = dirIndex(dx, dy), melee = adjacent(p, tgt);
     if (melee && canBasic(p)) cands.push({ slot: -1, s: moveScore(p, tgt, NORMAL_ATTACK) });
-    let area;
     p.moves.forEach((m, i) => {
       const mv = autoMove(p, tgt, m);
       if (!mv || mv.c === 1 || mv.r === 's') return;
@@ -3470,8 +3477,8 @@ const Dungeon = (() => {
       let targets;
       if (mv.r === 'r') {
         if (dist > 3) return;
-        if (!area) area = areaTargets(p);
-        targets = area;
+        if (!scan.area) scan.area = areaTargets(p);
+        targets = scan.area;
       } else if (mv.r === 'p') {
         if (!inLine) return;
         targets = projectilePath(p, dir, R?.pierce).targets;
@@ -3480,24 +3487,29 @@ const Dungeon = (() => {
         targets = R?.wide ? wideTargets(p, dir) : [tgt];
       }
       if (!targets.includes(tgt)) return;
-      const s = targets.reduce((sum, t) => sum + moveScore(p, t, mv), 0);
+      // 주변 기술은 어느 적을 보고 있든 타격 대상과 합계가 같다. 전부 면역인 0점도 재사용한다.
+      let s = mv.r === 'r' ? scan.areaScores[i] : null;
+      if (s == null) {
+        s = targets.reduce((sum, t) => sum + moveScore(p, t, mv), 0);
+        if (mv.r === 'r') scan.areaScores[i] = s;
+      }
       if (s > 0) cands.push({ slot: i, mv, s, targets });
     });
     return cands;
   }
   const approachPath = (p, f) => bfs(p.x, p.y, (x, y) => Math.max(Math.abs(x - f.x), Math.abs(y - f.y)) <= 1 && diagOK(x, y, Math.sign(f.x - x), Math.sign(f.y - y)), { blockMons: true, self: p, avoidTraps: true, passAllies: true, max: 1500 });
-  function enemiesNearby(kind) {
+  function enemiesNearby(kind, scan = autoScan()) {
     const p = P();
-    return hostilesVisible().some(f => kind === 'rest' || adjacent(p, f) || autoAttacks(p, f).length || approachPath(p, f));
+    return scan.foes.some(f => kind === 'rest' || adjacent(p, f) || autoAttacks(p, f, scan).length || approachPath(p, f));
   }
-  function autoFight() {
-    const p = P(), foes = hostilesVisible();
+  function autoFight(scan = autoScan()) {
+    const p = P(), { foes } = scan;
     if (!foes.length) { log(L('주변에 적이 없다.', 'No enemies nearby.'), now()); return; }
     if (p.hp < p.maxhp * AUTO_STOP_HP) { log(L('HP가 너무 낮다! 직접 조작하세요.', 'HP is too low! Take control yourself.'), now()); return; }
     // 지금 칠 수 있는 가장 가까운 적 → 아니면 걸어서 가장 가까이 갈 수 있는 적
     let tgt, cands;
     for (const f of foes.slice().sort((a, b) => cheb(a, p) - cheb(b, p))) {
-      cands = autoAttacks(p, f);
+      cands = autoAttacks(p, f, scan);
       if (cands.length) { tgt = f; break; }
     }
     if (!tgt) {
