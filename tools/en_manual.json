@@ -148,6 +148,7 @@
     "icyrock": ["Icy Rock", null]
   },
   "moves": {
+    "464": ["Dark Void", "The target is dragged into a world of total darkness that puts it to sleep."],
     "237": ["Hidden Power", "The user attacks by unleashing a hidden power all its own. (Normal type in dungeons)"],
     "2001": ["Horizontal Slash", "Slashes the foe in front and the two diagonal tiles beside it (3 tiles) at once. Typeless, so type matchups do not apply."],
     "2002": ["Vacuum Slash", "Slashes every foe around (within 3 tiles) with a vacuum blade. Low power, but typeless, so type matchups do not apply."]
