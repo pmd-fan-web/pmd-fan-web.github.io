@@ -174,7 +174,7 @@ const Dungeon = (() => {
   function concepts() {
     if (conceptCache) return conceptCache;
     const byName = {}, parent = {};
-    for (const id of SPECIES_IDS) { byName[DATA.species[id].n] = +id; for (const v of DATA.species[id].v) parent[v[0]] = +id; }
+    for (const id of SPECIES_IDS) { byName[DATA.species[id].nKo || DATA.species[id].n] = +id; for (const v of DATA.species[id].v) parent[v[0]] = +id; }
     const family = id => {   // 전설·환상이 아니면 진화 계열 전체, 전설·환상은 그 포켓몬만
       if (DATA.species[id].lg) return [id];
       let root = id; while (parent[root]) root = parent[root];
@@ -183,7 +183,9 @@ const Dungeon = (() => {
       return out.length ? out : [id];
     };
     conceptCache = {};
-    for (const [dg, names] of Object.entries(CONCEPT_NAMES)) conceptCache[dg] = [...new Set(names)].map(n => byName[n]).filter(Boolean).map(family);
+    // 이름 앞의 '=': 진화 계열로 펼치지 않고 그 포켓몬만
+    const famOf = n => { const exact = n[0] === '=', id = byName[exact ? n.slice(1) : n]; return id ? (exact ? [id] : family(id)) : null; };
+    for (const [dg, names] of Object.entries(CONCEPT_NAMES)) conceptCache[dg] = [...new Set(names)].map(famOf).filter(Boolean);
     return conceptCache;
   }
   // 그 층에 나올 수 있는 포켓몬: concept(컨셉 계열마다 그 층에 맞는 모습) + cand(던전 타입에 맞는 나머지)

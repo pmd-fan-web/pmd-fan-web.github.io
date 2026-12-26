@@ -179,7 +179,7 @@ function applyLangData() {
     sigMemo.set(s, out); return out;
   };
   DATA.types.splice(0, E.types.length, ...E.types);
-  for (const s of Object.values(DATA.species)) if (s.e) s.n = s.e;
+  for (const s of Object.values(DATA.species)) if (s.e) { s.nKo = s.n; s.n = s.e; }   // nKo: 던전 컨셉 목록(js/concepts.js)이 한국어 이름으로 찾는다
   for (const [id, m] of Object.entries(DATA.moves)) { const e = E.moves[id]; if (e) { m.n = e[0]; if (e[1]) m.d = e[1]; } }
   for (const [id, a] of Object.entries(DATA.abilities)) { const e = E.abilities[id]; if (e) { a.n = e[0]; if (e[1]) a.d = e[1]; } }
   const CLS = ['', 'status', 'physical', 'special'];
