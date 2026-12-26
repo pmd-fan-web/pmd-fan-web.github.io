@@ -4394,7 +4394,7 @@ const Dungeon = (() => {
       const need = expFor(p.lv + 1) - expFor(p.lv), have = (p.exp || 0) - expFor(p.lv);
       return `<div class="row">${portraitImg(looksOf(p), 'portrait', 'Normal', p.shiny)}<div class="grow"><b>${esc(spName(looksOf(p)))}</b> Lv${p.lv} ${typeBadges(p.types)}
           <div>HP ${p.hp}/${p.maxhp}${lead ? ` · ${L('배', 'Belly')} ${Math.floor(p.belly)}/100` : ''}${p.status ? ` · <span class="warn">${STATUS_NAMES[p.status]}</span>` : ''}</div>
-          <div class="dim">${lead ? `EXP ${p.lv >= lvCap() ? L('최대', 'MAX') : `${have}/${need}`} · ₽ ${Game.save.money}${run.money ? ` (${L('이번 탐험', 'this run')} +${run.money})` : ''} · ` : ''}${L('특성', 'Ability')} ${esc(abilityName(p.ability))} · ${L('지닌 물건', 'Held')} ${p.held ? `${ITEMS[p.held].icon}${esc(ITEMS[p.held].n)}` : L('없음', 'none')}</div></div></div>
+          <div class="dim">${run.hard ? '' : `${p.lv >= lvCap() ? `EXP ${L('최대', 'MAX')}` : `${L('다음 레벨까지', 'To next level')} ${need - have} EXP`} · `}${lead ? `₽ ${Game.save.money}${run.money ? ` (${L('이번 탐험', 'this run')} +${run.money})` : ''} · ` : ''}${L('특성', 'Ability')} ${esc(abilityName(p.ability))} · ${L('지닌 물건', 'Held')} ${p.held ? `${ITEMS[p.held].icon}${esc(ITEMS[p.held].n)}` : L('없음', 'none')}</div></div></div>
         <table class="md-tbl">${row(STAT_NAMES[2], effStat(p, 'atk'), stg(p, 2))}${row(STAT_NAMES[3], effStat(p, 'def'), stg(p, 3))}
           ${row(STAT_NAMES[4], effStat(p, 'spa'), stg(p, 4))}${row(STAT_NAMES[5], effStat(p, 'spd'), stg(p, 5))}
           ${row(STAT_NAMES[6], effStat(p, 'spe'), stg(p, 6))}</table>
