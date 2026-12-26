@@ -3527,10 +3527,9 @@ const Dungeon = (() => {
     const ppLeft = c => c.slot < 0 ? Infinity : p.moves[c.slot].pp;
     const better = (a, b) => b.s - a.s || ppLeft(b) - ppLeft(a) || a.slot - b.slot;
     cands.sort(better);
-    // 옆이면 모든 공격을 비교한다. 2칸 앞이거나 벽 모서리 너머 바로 옆이면 선공기를 먼저 쓴다.
-    const melee = adjacent(p, tgt), priority = !melee && cands.find(c => c.mv.r === 'f');
-    const best = priority || cands[0];
-    if (!melee && !priority && canBasic(p)) {
+    const best = cands[0], melee = adjacent(p, tgt);
+    // 선공기가 닿으면 다가가지 않는다. 사용할 기술은 다른 공격과 함께 점수로 고른다.
+    if (!melee && canBasic(p) && !cands.some(c => c.mv.r === 'f')) {
       // 다가갈지는 남은 HP와 상관없는 세기로 정한다. 길이 없으면 닿는 기술이라도 쓴다.
       const basic = moveScore(p, tgt, NORMAL_ATTACK, false);
       const power = c => c.targets.reduce((sum, t) => sum + moveScore(p, t, c.mv, false), 0);
