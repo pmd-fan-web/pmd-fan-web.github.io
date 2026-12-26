@@ -344,7 +344,8 @@ function hitDamage(att, def, move, mt, eff, crit, roll) {
 
 // 자동 전투·동료·똑똑한 적 AI용 예상 점수 (실제 계산의 상성·면역·방어 특성·날씨를 반영. 효과가 없으면 0)
 // 남은 HP를 넘는 피해는 세지 않는다: 맞으면 반드시 쓰러뜨리는 기술끼리는 명중률만 다르고 점수가 같다 (동점 처리는 부르는 쪽에서 남은 PP로)
-function moveScore(att, def, move) {
+// capped = false: 남은 HP와 상관없이 기술의 세기만 비교할 때
+function moveScore(att, def, move, capped = true) {
   if (!move || move.c === 1) return 0;
   const phys = move.c === 2;
   const A = phys ? att.atk : att.spa, D = phys ? def.def : def.spd;
@@ -363,6 +364,7 @@ function moveScore(att, def, move) {
   const tinted = Ab.tinted && eff < 1 ? 2 : 1;
   const wall = (phys ? def.reflectT : def.screenT) ? 0.5 : 1;
   const score = move.p * powerMul(att, def, move, mt, Ab) * hits * stab * eff * wx * tinted * wall * guardMul(def, Dd, move, mt, eff) * (A / D);
+  if (!capped) return score * chance;
   // 가장 낮은 피해로도 쓰러지면 점수를 남은 HP만큼으로 맞춘다
   const cap = def.hp * 50 / Math.floor(2 * att.lv / 5 + 2);   // 남은 HP를 점수 단위로
   const R = MOVE_RULES[move.id] || {}, low = hitDamage(att, def, move, mt, eff, false, MIN_DMG_ROLL);

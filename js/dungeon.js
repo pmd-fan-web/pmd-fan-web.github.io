@@ -3483,7 +3483,7 @@ const Dungeon = (() => {
       } else if (mv.r === 'f' && R?.wide && dist === 1) targets = wideTargets(p, dir);
       if (targets && !targets.includes(tgt)) return;
       const s = targets ? targets.reduce((sum, t) => sum + moveScore(p, t, mv), 0) : moveScore(p, tgt, mv);
-      cands.push({ slot: i, mv, s });
+      cands.push({ slot: i, mv, s, targets });
     });
     // 동점이면 남은 PP가 많은 쪽 (일반 공격은 PP가 들지 않아 가장 먼저), 그다음 앞 칸의 기술을 고른다.
     const ppLeft = c => c.slot < 0 ? Infinity : p.moves[c.slot].pp;
@@ -3499,8 +3499,11 @@ const Dungeon = (() => {
       const rs = new Set(reachSlots(p)), best = cands.filter(c => c.slot >= 0 && rs.has(c.slot)).sort(better)[0];
       if (best && best.s > 0) { p.dir = dir; act({ t: 'skill', slot: best.slot, autoFace: false }); return; }
     }
-    const ranged = cands.filter(c => c.s > 0 && (c.mv?.r === 'p' || c.mv?.r === 'r')).sort(better)[0];
-    if (!ranged || ranged.s <= cands[0].s) {   // 일반 공격보다 낫지 않으면 PP를 아끼고 다가간다. 길이 없으면 닿는 기술이라도 쓴다.
+    const shots = cands.filter(c => c.s > 0 && (c.mv?.r === 'p' || c.mv?.r === 'r')).sort(better), ranged = shots[0];
+    // 다가갈지는 남은 HP와 상관없는 세기로 정한다: HP가 조금 남은 적에게 PP를 아끼려고 걸어가다 맞지 않게
+    const power = c => (c.targets || [tgt]).reduce((sum, t) => sum + moveScore(p, t, c.mv || NORMAL_ATTACK, false), 0);
+    const basic = power(cands[0]);
+    if (shots.every(c => power(c) < basic)) {   // 닿는 기술이 모두 일반 공격보다 약하면 다가간다. 길이 없으면 닿는 기술이라도 쓴다.
       const go = path || approachPath(p, tgt);
       if (go) { act({ t: 'move', dir: dirIndex(go.fx - p.x, go.fy - p.y) }); return; }
     }
