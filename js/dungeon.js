@@ -1057,7 +1057,7 @@ const Dungeon = (() => {
     const R = (mid && MOVE_RULES[mid]) || {};
     const mastery = slot >= 0 && party(user) && (!opts.free || opts.release) && !run.hard && !user.tf;   // 이번 사용이 숙련도에 들어가나 (하드모드는 레벨처럼 성장 없음)
     let move = slot < 0 ? NORMAL_ATTACK : DATA.moves[mid];
-    const wbT = { sun: 10, rain: 11, sand: 6, snow: 15 }[weatherNow()];
+    const wbT = { sun: 10, rain: 11, sand: 6, snow: 15 }[abilityOf(user).megaSol ? 'sun' : weatherNow()];   // 메가솔라: 웨더볼도 늘 쾌청처럼
     if (R.weatherBall && wbT) move = { ...move, t: wbT, p: 100 };
     if (mid === EXPANDING_FORCE && CUR_TERRAIN === 'psychic' && grounded(user)) move = { ...move, r: 'r' };   // 와이드포스: 사이코필드에서는 주변(3칸 안)의 모든 상대에게 (위력 80 → 120은 powerMul)
     if (slot >= 0 && !opts.free) {
@@ -3669,7 +3669,7 @@ const Dungeon = (() => {
     const R = MOVE_RULES[id];
     if (R?.pow === 'stored' && party(c)) return { ...m, p: powerFor(c, null, m, R) };
     if (id === EXPANDING_FORCE && CUR_TERRAIN === 'psychic' && grounded(c)) return { ...m, r: 'r' };
-    const wbT = R?.weatherBall && { sun: 10, rain: 11, sand: 6, snow: 15 }[weatherNow()];
+    const wbT = R?.weatherBall && { sun: 10, rain: 11, sand: 6, snow: 15 }[abilityOf(c).megaSol ? 'sun' : weatherNow()];
     return wbT ? { ...m, t: wbT, p: 100 } : m;
   };
   // 목표를 고를 때와 점수를 매길 때 같은 사용 조건을 확인한다 (코골기·꿈먹기 포함).
