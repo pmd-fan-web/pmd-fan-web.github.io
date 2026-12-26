@@ -278,22 +278,26 @@ function moveEff(att, def, move, mt, A) {
   return typeEff(mt, types, move.id);
 }
 
+// 명중률(%). null이면 판정 자체를 건너뛴다 (보정 후 100%인 기술은 난수를 뽑는다).
+function hitAccuracy(att, def, move, A, Dd) {
+  const wxa = typeof MOVE_RULES !== 'undefined' && MOVE_RULES[move.id] && MOVE_RULES[move.id].wxAcc, wxw = wxa && wxa[weatherNow()];   // 번개·눈보라 등
+  if (wxw === 'sure' || !move.a || A.noGuard || Dd.noGuard || (A.prankster && move.c === 1)) return null;
+  const aSt = Dd.unaware ? 0 : (att.stages[7] || 0), eSt = A.unaware || A.ignoreEvasion ? Math.min(0, def.stages[8] || 0) : (def.stages[8] || 0);
+  let acc = (wxw || move.a) * accMul(aSt) / accMul(eSt) * (A.accMul || 1) / (A.ignoreEvasion ? 1 : evasionMul(def, Dd));
+  if (A.hustle && move.c === 2) acc *= 0.8;
+  if (Dd.miracle && move.c === 1) acc *= 0.5;
+  if (Dd.foeAcc) acc *= Dd.foeAcc;
+  acc *= (heldOf(att).accMul || 1) * (heldOf(def).foeAcc || 1);
+  acc *= speedAccMul(att, def);
+  if (weatherNow() === 'fog') acc *= weatherRaw() === 'hfog' ? 0.8 : 0.9;   // 짙은 안개 (끝없는 던전 규칙)
+  return acc;
+}
+
 // 실제 피해 계산 (명중 판정 포함)
 function calcHit(att, def, move) {
   const A = abilityOf(att), Dd = defAbility(att, def);
-  const wxa = typeof MOVE_RULES !== 'undefined' && MOVE_RULES[move.id] && MOVE_RULES[move.id].wxAcc, wxw = wxa && wxa[weatherNow()];   // 번개·눈보라 등
-  if (wxw === 'sure') { /* 날씨 덕분에 반드시 맞는다 */ }
-  else if (move.a && !A.noGuard && !Dd.noGuard && !(A.prankster && move.c === 1)) {
-    const aSt = Dd.unaware ? 0 : (att.stages[7] || 0), eSt = A.unaware || A.ignoreEvasion ? Math.min(0, def.stages[8] || 0) : (def.stages[8] || 0);
-    let acc = (wxw || move.a) * accMul(aSt) / accMul(eSt) * (A.accMul || 1) / (A.ignoreEvasion ? 1 : evasionMul(def, Dd));
-    if (A.hustle && move.c === 2) acc *= 0.8;
-    if (Dd.miracle && move.c === 1) acc *= 0.5;
-    if (Dd.foeAcc) acc *= Dd.foeAcc;
-    acc *= (heldOf(att).accMul || 1) * (heldOf(def).foeAcc || 1);
-    acc *= speedAccMul(att, def);
-    if (weatherNow() === 'fog') acc *= weatherRaw() === 'hfog' ? 0.8 : 0.9;   // 짙은 안개 (끝없는 던전 규칙)
-    if (Math.random() * 100 >= acc) return { miss: true };
-  }
+  const acc = hitAccuracy(att, def, move, A, Dd);
+  if (acc !== null && Math.random() * 100 >= acc) return { miss: true };
   if (move.c === 1) return { hit: true, dmg: 0, eff: 1 };
   const mt = moveType(att, move);
   let eff = moveEff(att, def, move, mt, A);
@@ -342,37 +346,45 @@ function hitDamage(att, def, move, mt, eff, crit, roll) {
   return dmg;
 }
 
+function needsCharge(user, R) {
+  return R.charge && !(R.sunNoCharge && (weatherNow() === 'sun' || abilityOf(user).megaSol)) && !(R.rainNoCharge && weatherNow() === 'rain');
+}
+
 // 자동 전투·동료·똑똑한 적 AI용 예상 점수 (실제 계산의 상성·면역·방어 특성·날씨를 반영. 효과가 없으면 0)
 // 남은 HP를 넘는 피해는 세지 않는다: 맞으면 반드시 쓰러뜨리는 기술끼리는 명중률만 다르고 점수가 같다 (동점 처리는 부르는 쪽에서 남은 PP로)
 // capped = false: 남은 HP와 상관없이 기술의 세기만 비교할 때
 function moveScore(att, def, move, capped = true) {
   if (!move || move.c === 1) return 0;
-  const phys = move.c === 2;
-  const A = phys ? att.atk : att.spa, D = phys ? def.def : def.spd;
   const Ab = abilityOf(att), Dd = defAbility(att, def), mt = moveType(att, move);
-  const stab = mt && (att.types.includes(mt) || Ab.protean) ? (Ab.adapt ? 2 : 1.5) : 1;
   const hits = move.hits ? (Ab.skillLink ? move.hits[1] : (move.hits[0] + move.hits[1]) / 2) : 1;
   let eff = moveEff(att, def, move, mt, Ab);
   if (WX_BLOCK[weatherRaw()] === mt) return 0;   // 아주 강한 햇살의 물 기술, 강한 비의 불꽃 기술은 실패한다
   if (weatherRaw() === 'wind' && mt && def.types.includes(3) && typeEff(mt, [3]) > 1) eff /= TYPE_MUL[2];
   // 면역: 부유(땅), 흡수 특성(저수·건조한피부·축전 등), 방음·방탄 같은 기술 종류 면역
   if ((Dd.levitate && mt === 5 && move.id !== THOUSAND_ARROWS) || (Dd.absorb && Dd.absorb.t === mt) || (Dd.immuneFlag && hasFlag(move, Dd.immuneFlag))) return 0;
-  const chance = (move.a || 100) / 100 * (Dd.wonderGuard && eff <= 1 ? (move.basic ? WONDER_GUARD_BASIC : 0) : 1);
-  if (!eff || !chance) return 0;
+  const guard = Dd.wonderGuard && eff <= 1 ? (move.basic ? WONDER_GUARD_BASIC : 0) : 1;
+  if (!eff || !guard) return 0;
+  if (capped) {
+    const chance = Math.min(100, hitAccuracy(att, def, move, Ab, Dd) ?? 100) / 100 * guard;
+    const R = MOVE_RULES[move.id] || {}, low = hitDamage(att, def, move, mt, eff, false, MIN_DMG_ROLL);
+    const minHits = move.hits ? (Ab.skillLink ? move.hits[1] : move.hits[0]) : 1;
+    const unsure = R.falseSwipe || R.delay || needsCharge(att, R) || R.pow === 'eruption' || R.pow === 'crush';
+    // 최저 피해로도 이번 턴에 쓰러뜨리면 남은 HP 전부, 그 외에는 같은 피해식으로 계산한 위력을 99%까지만 센다.
+    const ko = !unsure && Math.max(1, Math.floor(low)) * minHits >= def.hp;
+    const damage = ko ? def.hp : Math.min(def.hp * 0.99, Math.max(1, low / MIN_DMG_ROLL) * hits);
+    return damage * 50 / Math.floor(2 * att.lv / 5 + 2) * chance;
+  }
+  // 다가갈지 정할 때는 기존 위력과 기본 명중률로 비교한다.
+  const phys = move.c === 2;
+  const A = phys ? att.atk : att.spa, D = phys ? def.def : def.spd;
+  const stab = mt && (att.types.includes(mt) || Ab.protean) ? (Ab.adapt ? 2 : 1.5) : 1;
+  const chance = (move.a || 100) / 100 * guard;
   const W = Ab.megaSol ? 'sun' : weatherNow();
   const wx = W === 'sun' ? (mt === 10 ? 1.5 : mt === 11 ? (move.id === 876 ? 1.5 : 0.5) : 1) : W === 'rain' ? (mt === 11 ? 1.5 : mt === 10 ? 0.5 : 1) : 1;
   const tinted = Ab.tinted && eff < 1 ? 2 : 1;
   const wall = (phys ? def.reflectT : def.screenT) ? 0.5 : 1;
   const score = move.p * powerMul(att, def, move, mt, Ab) * hits * stab * eff * wx * tinted * wall * guardMul(def, Dd, move, mt, eff) * (A / D);
-  if (!capped) return score * chance;
-  // 가장 낮은 피해로도 쓰러지면 점수를 남은 HP만큼으로 맞춘다
-  const cap = def.hp * 50 / Math.floor(2 * att.lv / 5 + 2);   // 남은 HP를 점수 단위로
-  const R = MOVE_RULES[move.id] || {}, low = hitDamage(att, def, move, mt, eff, false, MIN_DMG_ROLL);
-  const minHits = move.hits ? (Ab.skillLink ? move.hits[1] : move.hits[0]) : 1;
-  const unsure = R.falseSwipe || R.delay || R.pow === 'eruption' || R.pow === 'crush';   // HP를 1 남기거나, 늦게 맞거나, 실제 위력이 더 낮을 수 있다
-  if (!unsure && Math.max(1, Math.floor(low)) * minHits >= def.hp) return cap * chance;
-  // 쓰러뜨릴 수도 있지만 확실하지 않으면 확실한 기술보다 조금 낮게
-  return (score < cap ? score : cap * Math.min(0.99, low / MIN_DMG_ROLL * hits / def.hp)) * chance;
+  return score * chance;
 }
 
 function effText(eff) {
