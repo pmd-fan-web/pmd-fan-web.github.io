@@ -160,7 +160,7 @@ function moveDetailHtml(mid, pp, max, sp) {
   return `<div class="move-detail">
     <div class="md-head"><span class="type" style="background:${TYPE_COLORS[m.t - 1]}">${typeName(m.t)}</span> <b>${esc(m.n)}</b> <span class="dim">${cls}</span></div>
     <table class="md-tbl"><tr><td>${L('위력', 'Power')}</td><td>${m.p || '—'}</td><td>${L('명중', 'Acc.')}</td><td>${m.a || L('반드시 명중', 'Never misses')}</td><td>PP</td><td>${pp != null ? pp + '/' + max : m.pp}</td></tr></table>
-    <div><span class="dim">${L('범위', 'Range')}</span> ${MOVE_RULES[mid]?.allyHeal ? L('같은 편 하나 (바로 앞, 없으면 주변 3칸에서 HP가 가장 적은 쪽)', 'One ally (in front, or the one with the least HP within 3 tiles)') : MOVE_RULES[mid]?.reach ? L(`앞 ${MOVE_RULES[mid].reach}칸 안의 첫 번째 적 (선공기)`, `The first foe within ${MOVE_RULES[mid].reach} tiles ahead (strikes first)`) : RANGE_DESC[m.r].replace('N', PROJ_RANGE)}</div>
+    <div><span class="dim">${L('범위', 'Range')}</span> ${MOVE_RULES[mid]?.allyHeal ? L('같은 편 하나 (바로 앞, 없으면 주변 3칸에서 HP가 가장 적은 쪽)', 'One ally (in front, or the one with the least HP within 3 tiles)') : MOVE_RULES[mid]?.wide ? L('앞 칸과 양옆 대각선 칸(3칸)의 모든 적', 'All foes on the tile ahead and its two diagonals (3 tiles)') : MOVE_RULES[mid]?.line ? L(`앞 직선 ${MOVE_RULES[mid].line}칸의 모든 적 (관통)`, `All foes within ${MOVE_RULES[mid].line} tiles straight ahead (piercing)`) : MOVE_RULES[mid]?.reach ? L(`앞 ${MOVE_RULES[mid].reach}칸 안의 첫 번째 적 (선공기)`, `The first foe within ${MOVE_RULES[mid].reach} tiles ahead (strikes first)`) : RANGE_DESC[m.r].replace('N', PROJ_RANGE)}</div>
     ${sp ? masteryHtml(sp, mid) : ''}
     ${moveRuleText(mid) ? `<div class="md-rule">⚑ ${L('던전 규칙', 'Dungeon rule')}: ${esc(moveRuleText(mid))}</div>` : ''}
     ${m.d ? `<p class="md-flavor">${esc(m.d)}</p>` : ''}

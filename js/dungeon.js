@@ -1030,10 +1030,10 @@ const Dungeon = (() => {
     }
     return targets;
   }
-  function projectilePath(user, dir, pierce) {
+  function projectilePath(user, dir, pierce, range = PROJ_RANGE) {
     const [dx, dy] = DIRS[dir], targets = [];
     let x = user.x, y = user.y;
-    for (let i = 0; i < PROJ_RANGE; i++) {   // 직선 기술은 대각선 벽 모서리를 스쳐 지나간다
+    for (let i = 0; i < range; i++) {   // 직선 기술은 대각선 벽 모서리를 스쳐 지나간다
       x += dx; y += dy;
       if (!openAt(x, y)) break;   // 웅덩이 위로는 날아간다 (벽에서만 멈춘다)
       const t = creatureAt(x, y);
@@ -1107,6 +1107,8 @@ const Dungeon = (() => {
     const [dx, dy] = DIRS[dir];
     if (move.r === 'f' && R.wide) {   // 수평베기: 앞과 앞 양옆 대각선
       targets = wideTargets(user, dir);
+    } else if (move.r === 'f' && R.line) {   // 찌르기: 앞 직선 R.line칸의 모든 적 (관통)
+      targets = projectilePath(user, dir, true, R.line).targets;
     } else if (move.r === 'f') {
       const t = creatureAt(user.x + dx, user.y + dy);
       if (t && hostileTo(user, t) && (diagOK(user.x, user.y, dx, dy) || R.reach >= 2)) targets = [t];   // 선공기: 원작처럼 벽 모서리 너머 바로 옆 대각선도 맞는다 (v0.102 보강)
@@ -1946,7 +1948,8 @@ const Dungeon = (() => {
     const from = origin === e ? e : { x: origin.x, y: origin.y, ally: e.ally };
     let reaches;
     if (move.r === 'f') {
-      reaches = rule.reach >= 2 ? reachHit(from, foe)
+      reaches = rule.line ? (!dx || !dy || Math.abs(dx) === Math.abs(dy)) && projectilePath(from, dirIndex(dx, dy), true, rule.line).targets.includes(foe)
+        : rule.reach >= 2 ? reachHit(from, foe)
         : dist === 1 && diagOK(from.x, from.y, Math.sign(dx), Math.sign(dy));
     } else if (move.r === 'p') {
       if (dx && dy && Math.abs(dx) !== Math.abs(dy)) return 0;
@@ -1964,7 +1967,8 @@ const Dungeon = (() => {
     const rule = MOVE_RULES[id];
     const hits = move.r === 'r' ? areaTargets(e)
       : move.r === 'p' && rule?.pierce ? projectilePath(e, dir, true).targets
-      : move.r === 'f' && rule?.wide ? wideTargets(e, dir) : [];
+      : move.r === 'f' && rule?.wide ? wideTargets(e, dir)
+      : move.r === 'f' && rule?.line ? projectilePath(e, dir, true, rule.line).targets : [];
     const visibleOnly = tacticOf(e) === 'follow';   // 따라와: 안 보이는 적은 세지 않는다 (맞을 수는 있다)
     for (const foe of hits) {
       if (foe !== target && (!visibleOnly || seen(foe))) score += allyHitScore(e, e, foe, move, id);
@@ -2386,10 +2390,10 @@ const Dungeon = (() => {
       stuck = !near || near.len > dist + ALLY_DETOUR;
     }
     if (!e.ally && sees && !e.moveOnly && dist <= PROJ_RANGE && (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy))) {
-      const proj = usable.filter(o => o.m.c !== 1 && (o.m.r === 'p' || (o.m.r === 'f' && (MOVE_RULES[o.id] || {}).reach >= dist)));
+      const proj = usable.filter(o => o.m.c !== 1 && (o.m.r === 'p' || (o.m.r === 'f' && ((MOVE_RULES[o.id] || {}).reach >= dist || (MOVE_RULES[o.id] || {}).line >= dist))));
       const pc = smartFoes() ? best(proj) : pick(proj);
       const rate = smartFoes() ? 0.8 : 0.45;
-      if (pc && Math.random() < rate * nerve && (lineClear(e, dirIndex(dx, dy), dist) || MOVE_RULES[pc.id]?.pierce)) { useMove(e, pc.i, dirIndex(dx, dy)); return; }
+      if (pc && Math.random() < rate * nerve && (lineClear(e, dirIndex(dx, dy), dist) || MOVE_RULES[pc.id]?.pierce || MOVE_RULES[pc.id]?.line)) { useMove(e, pc.i, dirIndex(dx, dy)); return; }
     }
     if (!e.ally && sees && !e.moveOnly && dist <= 3) {
       const area = usable.filter(o => o.m.r === 'r' && o.m.c !== 1);
@@ -2521,7 +2525,10 @@ const Dungeon = (() => {
     if (mv.r === 'f') {
       const adj = vis.find(e => Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y)) === 1 && (diagOK(p.x, p.y, Math.sign(e.x - p.x), Math.sign(e.y - p.y)) || MOVE_RULES[mid]?.reach >= 2));
       if (adj) p.dir = dirIndex(adj.x - p.x, adj.y - p.y);
-      else if (MOVE_RULES[mid]?.reach >= 2) {   // 선공기: 직선 2칸의 적 (사이 칸이 비어 있을 때)
+      else if (MOVE_RULES[mid]?.line) {   // 찌르기: 직선으로 닿는 적
+        const far = vis.find(e => { const dx = e.x - p.x, dy = e.y - p.y; return (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) && projectilePath(p, dirIndex(dx, dy), true, MOVE_RULES[mid].line).targets.includes(e); });
+        if (far) p.dir = dirIndex(far.x - p.x, far.y - p.y);
+      } else if (MOVE_RULES[mid]?.reach >= 2) {   // 선공기: 직선 2칸의 적 (사이 칸이 비어 있을 때)
         const far = vis.find(e => { const dx = e.x - p.x, dy = e.y - p.y; return Math.max(Math.abs(dx), Math.abs(dy)) === 2 && (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) && lineClear(p, dirIndex(dx, dy), 2); });
         if (far) p.dir = dirIndex(far.x - p.x, far.y - p.y);
       }
@@ -3710,8 +3717,9 @@ const Dungeon = (() => {
         if (!inLine) return;
         targets = projectilePath(p, dir, R?.pierce).targets;
       } else {
-        if (!melee && !(R?.reach >= 2 && reachHit(p, tgt))) return;
-        targets = R?.wide ? wideTargets(p, dir) : [tgt];
+        if (R?.line) { if (!inLine) return; targets = projectilePath(p, dir, true, R.line).targets; }
+        else if (!melee && !(R?.reach >= 2 && reachHit(p, tgt))) return;
+        else targets = R?.wide ? wideTargets(p, dir) : [tgt];
       }
       if (!targets.includes(tgt)) return;
       // 주변 기술은 어느 적을 보고 있든 타격 대상과 합계가 같다. 전부 면역인 0점도 재사용한다.

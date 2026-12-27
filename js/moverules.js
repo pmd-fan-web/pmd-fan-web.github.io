@@ -102,6 +102,7 @@ rule([59], { wxAcc: { snow: 'sure' }, text: '설경이면 반드시 맞는다.' 
 rule([846, 847, 848], { wxAcc: { rain: 'sure' }, text: '비가 오면 반드시 맞는다.' });   // 찬바람폭풍·번개폭풍·열사의폭풍
 rule([876], { text: '쾌청이면 위력이 떨어지지 않고 오히려 1.5배가 된다.' });   // 하이드로스팀
 rule([905], { charge: '전기를 모으고 있다!', chargeSc: [[4, 1]], rainNoCharge: true, text: '1턴째에 전기를 모으며 특수공격이 오르고 다음 행동 때 쏜다. 비가 오면 모으지 않고 바로 쏜다.' });   // 일렉트로빔
+rule([800], { charge: '우주의 힘을 모으고 있다!', chargeSc: [[4, 1]], text: '1턴째에 힘을 모으며 특수공격이 오르고 다음 행동 때 쏜다.' });   // 메테오빔 (관통이 붙으면서 원작처럼 모으기로)
 
 // 블랙·화이트큐레무 전용기: 원본 데이터에 없는 프리즈볼트·콜드플레어를 넣고, 두 모습이 크로스썬더·크로스플레임과 함께 배운다 (Lv1)
 DATA.moves[553] = DATA.moves[553] || { n: '프리즈볼트', t: 15, p: 140, a: 90, pp: 5, c: 2, r: 'p', ail: 1, ac: 30,
@@ -155,7 +156,8 @@ rule([264], { focus: true, text: '지난 행동 이후 공격을 받았다면 �
 // 반동으로 다음 턴 행동 불가
 rule([63, 416, 439, 459, 711, 794, 307, 308, 338, 795], { recharge: true, text: '사용한 다음 턴은 움직일 수 없다.' });
 // 관통 (v1.03): 위력이 아주 세고 패널티가 큰 원거리 기술은 앞 직선 사거리 안의 모든 적에게 맞는다 (같은 편은 지나간다, 패널티는 한 번만)
-const PIERCE_MOVES = [63, 307, 308, 338, 459, 711, 795, 315, 437, 354, 705, 796];   // 용성군(434)은 범위기 (아래)
+const PIERCE_MOVES = [63, 307, 308, 338, 459, 711, 795, 315, 437, 354, 705, 796,
+  427, 895, 708, 155, 76, 800, 905];   // 사이코커터·아쿠아커터·섀도본·뼈다귀부메랑, 모으기 빔(솔라빔·메테오빔·일렉트로빔)   // 용성군(434)은 범위기 (아래)
 rule(PIERCE_MOVES, { pierce: true });
 for (const id of PIERCE_MOVES) if (MOVE_RULES[id]) MOVE_RULES[id].text = (MOVE_RULES[id].text ? MOVE_RULES[id].text + ' ' : '') + L(`앞 직선 ${PROJ_RANGE}칸 안의 모든 적에게 맞는다 (관통).`, `Hits all foes within ${PROJ_RANGE} tiles in a straight line (piercing).`);
 // 모으기 기술 (1턴째 준비, 다음 행동 때 발사)
@@ -377,9 +379,9 @@ const LEGEND_SIG = [540, 177, 221, 296, 295, 620, 353, 459, 460, 463, 467, 465, 
 for (const id of LEGEND_SIG) if (DATA.moves[id] && DATA.moves[id].c !== 1) DATA.moves[id].r = 'r';
 // 악의파동: 주변(3칸 안)의 모든 적에게 (v0.91)
 if (DATA.moves[399]) DATA.moves[399].r = 'r';
-// 수평베기 (v0.102 보강): 앞과 앞 양옆 대각선 3칸
 // 다크홀: 주변 범위 수면은 너무 강해서 최면술처럼 앞의 상대 하나에게만
 if (DATA.moves[464]) DATA.moves[464].r = 'f';
+// 수평베기 (v0.102 보강): 앞과 앞 양옆 대각선 3칸
 rule([2001], { wide: true, text: '앞 칸과 그 양옆 대각선 칸(3칸)의 상대를 모두 공격한다. 무속성이라 상성·자속 보정이 없다.' });
 rule([2002], { text: '주변(3칸 안)의 모든 상대를 공격한다. 무속성이라 상성·자속 보정이 없다.' });
 // 대지의힘: 주변(3칸 안)의 모든 적에게 (v0.102 보강)
@@ -391,9 +393,15 @@ if (DATA.moves[405]) DATA.moves[405].r = 'r';
 for (const id of [318, 466]) if (DATA.moves[id]) DATA.moves[id].r = 'r';
 // 물리 범위기가 지진 말고는 쓸 만한 것이 적어서 (v0.92): 눈사태·고속스핀·아이스스피너·휠스핀·암석액스·비검천중파를 주변(3칸 안) 범위로
 for (const id of [419, 229, 861, 859, 830, 845]) if (DATA.moves[id]) DATA.moves[id].r = 'r';
-// 범위 이름 (선공기는 '앞 2칸')
+// 물리 범위기 보강: 베기·꼬리 기술은 전방 3칸, 찌르기·뿔 기술은 직선 2칸 관통 (위력 80 이하만)
+const WIDE_MOVES = [15, 17, 22, 27, 163, 211, 337, 342, 400, 404, 421, 440, 525, 534, 680, 875];
+const LINE_MOVES = [30, 65, 398, 529, 532, 675, 684, 785];
+const LINE_REACH = 2;
+for (const id of WIDE_MOVES) if (DATA.moves[id] && DATA.moves[id].r === 'f') rule([id], { wide: true });
+for (const id of LINE_MOVES) if (DATA.moves[id] && DATA.moves[id].r === 'f') rule([id], { line: LINE_REACH });
+// 범위 이름 (선공기는 '앞 2칸', 넓은 기술은 '전방 3칸', 찌르기는 '직선 2칸')
 const RANGE_SHORT_N = L({ f: '앞', p: '원거리', r: '주변', s: '자신' }, { f: 'Front', p: 'Ranged', r: 'Around', s: 'Self' });
-const rangeShort = id => (MOVE_RULES[id] && MOVE_RULES[id].reach ? L(`앞 ${MOVE_RULES[id].reach}칸`, `Front ${MOVE_RULES[id].reach}`) : RANGE_SHORT_N[DATA.moves[id].r]);
+const rangeShort = id => MOVE_RULES[id]?.wide ? L('전방 3칸', 'Front 3') : MOVE_RULES[id]?.line ? L(`직선 ${MOVE_RULES[id].line}칸`, `Line ${MOVE_RULES[id].line}`) : (MOVE_RULES[id] && MOVE_RULES[id].reach ? L(`앞 ${MOVE_RULES[id].reach}칸`, `Front ${MOVE_RULES[id].reach}`) : RANGE_SHORT_N[DATA.moves[id].r]);
 // 기본 PP가 5인 공격 기술은 10으로 (v1.03): 전용기·대기술을 PP가 모자라 거의 못 쓰던 문제. 회복·날씨·잠자기 같은 변화 기술은 5 그대로
 const PP5_UP = 10;
 for (const m of Object.values(DATA.moves)) if (m.pp === 5 && m.c !== 1) m.pp = PP5_UP;

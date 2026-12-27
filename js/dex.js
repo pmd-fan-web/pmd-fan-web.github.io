@@ -42,7 +42,7 @@ const Dex = (() => {
         ${portraitImg(id, 'portrait sm')}<span>${esc(d.n)}</span><i class="dim">${dexNo(id)}${st === 2 ? ' ⚔' : st === 1 ? ' 👁' : ''}</i>${md ? `<i class="dex-medals">${md}</i>` : ''}${own(id) ? `<i class="dex-own" title="${L('영입한 포켓몬', 'Recruited')}">🤝</i>` : ''}${shinyMine(id) ? `<i class="dex-shiny" title="${L('이로치를 얻었어요', 'Shiny unlocked')}">✨</i>` : ''}</button>`; }).join('')}</div>`;
   }
 
-  const RANGE_ORDER = L(['앞', '앞 2칸', '원거리', '주변', '자신'], ['Front', 'Front 2', 'Ranged', 'Around', 'Self']);   // 범위 고르기 순서 (없는 값은 맨 앞)
+  const RANGE_ORDER = L(['앞', '앞 2칸', '전방 3칸', '직선 2칸', '원거리', '주변', '자신'], ['Front', 'Front 2', 'Front 3', 'Line 2', 'Ranged', 'Around', 'Self']);   // 범위 고르기 순서 (없는 값은 맨 앞)
   function renderMoves() {
     const ids = Object.keys(DATA.moves).map(Number).sort((a, b) => DATA.moves[a].t - DATA.moves[b].t || DATA.moves[a].n.localeCompare(DATA.moves[b].n, 'ko'));
     return `<div class="picker-bar"><input class="dex-q" placeholder="${L('기술 이름·효과 검색', 'Search move name or effect')}" autocomplete="off">

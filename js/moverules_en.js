@@ -8,6 +8,8 @@ const MOVE_RULE_EN = {
 "비가 오면 반드시 맞는다.": "Always hits in rain.",
 "쾌청이면 위력이 떨어지지 않고 오히려 1.5배가 된다.": "In harsh sunlight its power doesn't drop; it becomes ×1.5 instead.",
 "전기를 모으고 있다!": "is storing electricity!",
+"우주의 힘을 모으고 있다!": "is overflowing with space power!",
+"1턴째에 힘을 모으며 특수공격이 오르고 다음 행동 때 쏜다.": "Turn 1: gathers power and raises Sp. Atk, then fires on the next action.",
 "1턴째에 전기를 모으며 특수공격이 오르고 다음 행동 때 쏜다. 비가 오면 모으지 않고 바로 쏜다.": "Turn 1: stores electricity and raises Sp. Atk, then fires on the next action. Fires at once without charging in rain.",
 "전기를 두른 얼음 덩어리를 2턴째에 상대에게 부딪친다. 마비 상태로 만들 때가 있다.": "Hits the target with an electrified ice block on turn 2. May paralyze.",
 "모든 것을 얼리는 바람으로 2턴째에 상대를 감싼다. 화상 상태로 만들 때가 있다.": "Wraps the target in freezing wind on turn 2. May burn.",
