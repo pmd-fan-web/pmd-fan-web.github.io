@@ -6,7 +6,8 @@ import re
 import zipfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-INCLUDE = ['index.html', 'README.md', 'LICENSE', 'start.bat', 'css', 'js', 'tiles', 'music']
+INCLUDE = ['index.html', 'README.md', 'LICENSE', 'start.bat', 'css', 'js', 'tiles', 'music',
+           'explorer/index.html', 'explorer/css', 'explorer/js']   # 미궁 탐험대 EX: 문서·테스트·도구는 넣지 않는다
 MUSIC_EXT = ('.ogg', '.mp3', '.m4a', '.wav')
 
 

@@ -397,6 +397,10 @@ i.clear { font-style: normal; font-size: 11px; background: #3a9d4d; padding: 1px
 /* 계정 */
 #title-acct { margin: 12px 0 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 #title-acct > span { font-size: 13px; }
+#title-ex { margin: 10px 0 4px; }
+#title-ex .btn { display: inline-block; text-decoration: none; }
+/* 가로로 든 휴대폰: EX 단추가 더해진 만큼 초상화를 줄인다 */
+@media (max-height: 420px) { #title-ex { margin: 4px 0 0; } #title-deco .deco { width: 28px; height: 28px; } }
 .acct-form label { display: block; margin: 6px 0; font-size: 13px; }
 .acct-form input { display: block; width: 100%; box-sizing: border-box; margin-top: 3px; font: inherit; font-size: 15px; background: #0b1633; color: var(--text); border: 1px solid #fff5; border-radius: 6px; padding: 7px 9px; }
 .acct-form input:focus { outline: none; border-color: var(--accent); }

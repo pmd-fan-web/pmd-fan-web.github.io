@@ -1,0 +1,258 @@
+/* 터치·휴대폰·PC 배치, 조작 패드 (style.css 에서 나눔. style.css 다음에 읽는다) */
+/* 터치 화면: 방향 버튼, 큰 버튼, 단축키 표시 숨김 */
+#dpad { display: none; position: absolute; right: 8px; bottom: 8px; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 3px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#dpad button { font: inherit; font-size: 20px; color: #fff; background: var(--panel); border: 1px solid rgb(var(--ink) / .3333); border-radius: 10px; padding: 0; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#dpad button.held { background: #6cf; color: var(--go-ink); }
+#dpad button.face { font-size: 18px; background: var(--panel); }
+#dpad button.face.on { background: var(--accent); color: #1b1b1b; }
+button, #view, #minimap { touch-action: manipulation; }
+@media (hover: none) and (pointer: coarse) {
+  #dpad { display: grid; }
+  #actions kbd { display: none; }
+  #actions button { padding: 9px 1px; font-size: 12px; }
+  .mv { min-height: 30px; }
+}
+/* 터치가 되는 기기 (펜·마우스가 함께 있어 위 조건에 안 걸리는 폰·태블릿 포함) 또는 설정에서 켠 경우: js/main.js applyPad */
+body.touch #dpad { display: grid; }
+body.touch #actions kbd { display: none; }
+@media (max-width: 800px) {
+  #dungeon-screen { height: 100dvh; }
+  .modal { min-width: 0; width: 100%; box-sizing: border-box; padding: 12px; }
+}
+
+.modal { position: relative; }
+.modal-x { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; font: inherit; font-size: 15px; color: var(--dim); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.modal-x:hover { background: rgb(var(--ink) / .102); color: #fff; }
+.modal-title { padding-right: 30px; }
+.rank-list { max-height: 60vh; overflow-y: auto; }
+.log-history { max-height: 55vh; overflow-y: auto; font-size: 13px; line-height: 1.6; background: #0003; border-radius: 6px; padding: 6px 10px; }
+.log-history div { color: #cfd8f0; }
+.log-history div.super { color: #ffb02e; } .log-history div.weak { color: #8ea6c8; } .log-history div.crit { color: #ff5ce1; }
+.log-history div.st-psn { color: #c77dff; } .log-history div.st-brn { color: #ff7a3c; } .log-history div.st-par { color: #ffd84a; }
+.log-history div.st-slp { color: #9fb4ff; } .log-history div.st-frz { color: #7fe3ff; } .log-history div.st-cnf { color: #8ff0b0; }
+#log, #hud { cursor: pointer; }
+
+/* 메달 · 포켓몬별 클리어 */
+.medal { font-size: 14px; margin-left: 1px; cursor: help; }
+.cc-name .medal { font-size: 15px; }
+.pk i .medal { font-size: 11px; }
+i.clear.me { background: #2b6cb0; margin-left: 4px; }
+.dg-head i + i { margin-left: 4px; }
+.dg-progress { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 13px; }
+.portrait.xs { width: 24px; height: 24px; }
+.medal-got { color: var(--accent); font-weight: bold; }
+.medal-list { display: grid; gap: 4px; margin-bottom: 8px; }
+.medal-row { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; background: rgb(var(--ink) / .051); opacity: .6; }
+.medal-row.got { opacity: 1; background: #ffd96622; }
+.medal-row .medal { font-size: 18px; filter: grayscale(1); }
+.medal-row.got .medal { filter: none; }
+#actions button.empty { opacity: .5; }
+#actions button[hidden] { display: none; }
+.pm-card { padding: 6px 8px; margin: 6px 0; border-radius: 8px; background: rgb(var(--ink) / .0392); }
+.pm-card.out { opacity: .55; }
+.pm-moves { font-size: 13px; line-height: 1.7; margin: 4px 0 0 4px; }
+.mastery { color: #ffd966; font-style: normal; font-size: 11px; margin-left: 2px; }
+.md-mastery { margin: 6px 0; padding: 4px 8px; border-radius: 6px; background: #ffd96614; }
+/* 영입한 포켓몬 즐겨찾기 */
+.pk-favonly { display: flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.picker-bar .pk-favonly input { flex: none; min-width: 0; width: auto; margin: 0; padding: 0; }
+.sos-row .ok { color: #8fe39b; }
+
+/* 키 설정 */
+.key-list { max-height: 55vh; overflow-y: auto; }
+.key-list .row { padding: 3px 0; }
+.keycaps kbd { display: inline-block; min-width: 18px; padding: 1px 6px; margin: 0 1px; border: 1px solid rgb(var(--ink) / .2667); border-bottom-width: 2px; border-radius: 4px; background: rgb(var(--ink) / .0627); font: 12px/1.4 inherit; text-align: center; }
+
+/* 음량 100% 초과는 빨간색 */
+.sound-set input.vol.loud { accent-color: #ff5a5a; }
+.vol-num { font-size: 12px; color: var(--dim); min-width: 38px; }
+.vol-num.loud { color: #ff6b6b; font-weight: bold; }
+/* 도감: 영입한 포켓몬 */
+.pk i.dex-own { left: 4px; right: auto; font-size: 11px; }
+.pk i.dex-shiny { top: 18px; left: 4px; right: auto; font-size: 11px; }
+.dex-shiny-pic { margin-left: auto; text-align: center; }
+/* 던전 메뉴 탭 */
+.dm-tabs { margin-bottom: 8px; }
+
+/* 탐험대 기록 (던전 결과) */
+.rs { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.rs-row { display: flex; gap: 8px; align-items: center; }
+.rs-main { flex: 1; min-width: 0; }
+.rs-name { font-size: 13px; margin-bottom: 2px; }
+.rs-line { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.rs-k { width: 60px; color: var(--dim); flex-shrink: 0; white-space: nowrap; }
+.rs-bar { flex: 1; height: 9px; background: rgb(var(--ink) / .0784); border-radius: 5px; overflow: hidden; }
+.rs-bar i { display: block; height: 100%; border-radius: 5px; }
+.rs-bar i.dealt { background: #f5a442; }
+.rs-bar i.taken { background: #e05a5a; }
+.rs-line b { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 엔딩 */
+.ending { max-height: 70vh; overflow-y: auto; padding: 4px 2px; }
+.end-sec { opacity: 0; animation: endIn .8s ease forwards; margin-bottom: 14px; }
+@keyframes endIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.end-sec h3 { text-align: center; }
+.end-title { text-align: center; font-size: 22px; color: var(--accent); margin: 10px 0 4px; }
+.end-title.small { font-size: 18px; }
+.end-cards { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; }
+.end-card { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 96px; }
+.end-arrow { font-size: 22px; color: var(--dim); }
+.end-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 16px; }
+.end-stat { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid rgb(var(--ink) / .0784); padding: 3px 0; }
+.end-when { color: var(--text); margin: 4px 0 10px; }
+.end-mine { background: #ffe0661f; border-radius: 4px; }
+.end-global .row .num { min-width: 18px; display: inline-block; }
+.end-stat .dim { margin-left: 6px; }
+
+/* 터치 화면 조이스틱·ABXY (body.vpad: js/main.js applyPad). 크기는 --js·--ab, 위치는 조작 영역 안의 % (설정에서 끌어서 배치) */
+#vpad { display: none; position: relative; height: calc(var(--js, 140px) + 24px); min-height: 110px; margin: 0 6px 6px; border-radius: 10px; background: var(--panel); border: 1px solid #fff2; touch-action: none; user-select: none; -webkit-user-select: none; flex-shrink: 0; }
+body.touch.vpad #vpad { display: block; }
+body.touch.vpad #dpad { display: none; }
+.vp-only { display: none; }
+/* 조이스틱 모드: 아래 버튼 줄은 숨기고 X(행동 메뉴)로 */
+body.touch.vpad #actions { display: none; }   /* 동료 버튼은 X(행동) 메뉴에 */
+.vp-menu { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.vp-menu .btn { padding: 12px 6px; font-size: 15px; }
+.vp-grp { position: absolute; transform: translate(-50%, -50%); touch-action: none; }
+.vp-base { width: var(--js, 140px); height: var(--js, 140px); border-radius: 50%; background: var(--up); border: 2px solid #ffffff30; position: relative; }
+.vp-base::before, .vp-base::after { content: ''; position: absolute; left: 50%; top: 50%; width: 70%; height: 2px; background: #ffffff10; transform: translate(-50%, -50%); }
+.vp-base::after { transform: translate(-50%, -50%) rotate(90deg); }
+.vp-thumb { position: absolute; left: 50%; top: 50%; width: 38%; height: 38%; border-radius: 50%; transform: translate(-50%, -50%); background: #8b8882; border: 0; }
+.vp-stick.on .vp-thumb { background: var(--go); }
+.vp-face { display: block; width: 36px; height: 36px; border-radius: 50%; font: inherit; font-size: 16px; color: #fff; background: var(--panel); border: 1px solid #fff5; padding: 0; touch-action: none; }
+.vp-face.on { background: var(--accent); color: #1b1b1b; }
+.vp-abxy { width: calc(var(--ab, 64px) * 2.6); height: calc(var(--ab, 64px) * 2.6); }
+.vp-abxy button { position: absolute; width: var(--ab, 64px); height: var(--ab, 64px); border-radius: 50%; font: inherit; font-size: calc(var(--ab, 64px) * .34); font-weight: bold; color: #fff; border: 2px solid #ffffff55; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; padding: 0; touch-action: none; -webkit-tap-highlight-color: transparent; box-shadow: 0 3px 6px #0008; }
+.vp-abxy button small { font-size: calc(var(--ab, 64px) * .17); font-weight: normal; margin-top: 2px; opacity: .9; }
+.vp-abxy .vp-x { left: 50%; top: 0; transform: translateX(-50%); background: #3e5aa8; }
+.vp-abxy .vp-y { left: 0; top: 50%; transform: translateY(-50%); background: #3f7a5c; }
+.vp-abxy .vp-a { right: 0; top: 50%; transform: translateY(-50%); background: #a8434b; }
+.vp-abxy .vp-b { left: 50%; bottom: 0; transform: translateX(-50%); background: #b0883a; }
+.vp-abxy button.held { filter: brightness(1.4); box-shadow: 0 0 0 3px #fff8; }
+.vp-edit-note { display: none; position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); font-size: 12px; color: var(--accent); background: #000a; padding: 3px 8px; border-radius: 6px; white-space: nowrap; z-index: 5; }   /* 패드 위쪽 바깥에 띄워 버튼을 가리지 않게 */
+#vpad.editing .vp-edit-note { display: block; pointer-events: none; }   /* 안내 글 아래에 있는 ↻도 끌 수 있게 (배치 끝 버튼만 눌림) */
+#vpad.editing .vp-edit-note button { pointer-events: auto; }
+#vpad.editing .vp-grp { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 12px; }
+.vp-set .row { gap: 8px; align-items: center; }
+.vp-set input[type=range] { flex: 1; }
+.vp-order { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* 휴대폰: 한 줄(.row)에 그림·버튼이 많으면 설명 글이 한 글자 폭으로 눌려 세로로 길게 나오던 문제
+   글은 최소 9em을 지키고, 남는 칸이 모자라면 다음 줄로 넘어간다 (빈 .grow는 칸 띄우기용이라 그대로) */
+@media (max-width: 800px) {
+  .row { flex-wrap: wrap; row-gap: 4px; }
+  .row .grow { flex: 1 1 9em; }
+  .row .grow:empty { flex-basis: 0; }
+}
+
+/* PC: 상태 정보를 게임 화면 왼쪽 위에 여러 줄로 겹쳐 띄운다 (오른쪽 위는 미니맵). 휴대폰은 위쪽 한 줄 그대로 */
+@media (min-width: 801px) {
+  #dungeon-screen { position: relative; }
+  #hud { position: absolute; left: 14px; top: 14px; z-index: 3; margin: 0; flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: 3px;
+    max-width: 280px; padding: 8px 12px; background: var(--panel); line-height: 1.4; }
+  #hud .money { margin-left: 0; font-size: 13px; }
+  #hud .party { flex-direction: column; gap: 2px; }
+  /* 동료 이름 칸을 고정 폭으로: 이름 길이와 상관없이 체력바가 한 줄로 맞는다 (긴 이름은 …) */
+  #hud .pm .pmn { display: inline-block; width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+  #minimap { width: 260px; }
+  #hud .stgs { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+  #view-wrap { margin-top: 6px; }
+  /* 자동 탐색·바람 표시는 상태 창과 겹치지 않게 위쪽 가운데로 */
+  #auto-ind, #wind-ind { left: 50%; transform: translateX(-50%); white-space: nowrap; }
+}
+
+/* PC: 메시지는 게임 화면 아래쪽에 반투명하게 (최근 4줄, 누르면 전체 기록). 아래 띠에는 기술 4칸 한 줄 + 버튼 */
+@media (min-width: 801px) {
+  #view-wrap #log { position: absolute; left: 114px; right: 14px; bottom: 8px; max-width: 640px; height: 84px; z-index: 2;   /* 왼쪽 아래 얼굴 그림 바로 옆 */
+    background: var(--panel); padding: 6px 12px; flex: none; box-sizing: border-box; }
+  body.touch:not(.vpad) #view-wrap #log { right: 170px; }   /* 화면 위 방향 버튼과 겹치지 않게 */
+  #bottom { height: auto; }
+  /* 기술 2×2는 왼쪽, 그 옆에 공격·자동 등 버튼 */
+  #controls { width: 100%; flex-direction: row; align-items: stretch; }
+  #moves { grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 0 46%; align-content: start; }
+  #actions { flex: 1; align-content: start; }
+}
+
+/* 마을 자리 비움 (10분 동안 조작이 없으면 서버 연결을 쉰다) */
+#idle-cover { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: #000b; cursor: pointer; }
+#idle-cover[hidden] { display: none; }
+#idle-cover .box { text-align: center; padding: 20px 28px; background: var(--low); clip-path: var(--cut); max-width: min(90vw, 380px); }
+#idle-cover .z { font-size: 40px; }
+
+/* 휴대폰: 상태 정보는 맨 위 띠(게임 화면 밖)에 줄 바꿈으로 촘촘히, 미니맵은 그 아래 게임 화면 오른쪽 위. 메시지는 왼쪽 아래 얼굴 그림 옆에 겹쳐 띄운다 */
+@media (max-width: 800px) {
+  /* 게임 화면 맨 위에 반투명하게 겹쳐 띄운다. 왼쪽: 지역·층 / Lv·경험치·배 / HP (+지닌 물건), 오른쪽: 랭크 변화 / 동료 체력 */
+  #dungeon-screen { position: relative; }
+  #hud { position: absolute; left: 8px; right: 8px; top: 8px; z-index: 3; margin: 0; padding: 4px 8px; background: var(--panel); font-size: 11px; line-height: 1.35;
+    display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "floor floor stgs" "lvl belly stgs" "hp hp party" "held held party"; gap: 1px 6px; align-items: start; }
+  #hud .floor { grid-area: floor; } #hud .lvl { grid-area: lvl; } #hud .belly { grid-area: belly; } #hud .hpwrap { grid-area: hp; }
+  #hud .floor, #hud .lvl, #hud .belly, #hud .hpwrap, #hud .held, #hud .pm { white-space: nowrap; }
+  #hud .held { grid-area: held; justify-self: start; }
+  #hud .stgs { grid-area: stgs; justify-self: end; }
+  #hud .party { grid-area: party; justify-self: end; flex-direction: column; align-items: flex-end; }
+  #hud .money { display: none; }
+  #hud .exp .bar { width: 36px; }
+  #hud .exp { display: inline; }
+  #hud .held { display: inline; }
+  #hud .bar { width: 50px; }
+  #hud .party { gap: 1px; }
+  #hud .pm .pmn { display: inline-block; max-width: 5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+  #view-wrap { margin-top: 4px; }
+  #auto-ind, #wind-ind { left: 50%; transform: translateX(-50%); white-space: nowrap; }
+  #face { width: 52px; height: 52px; }
+  #face-box { left: 6px; bottom: 6px; }
+  #view-wrap #log { position: absolute; left: 80px; right: 6px; bottom: 6px; height: 72px; z-index: 2;
+    background: var(--panel); padding: 3px 8px; font-size: 11px; line-height: 1.4; flex: none; box-sizing: border-box; }
+  /* 예전 방향 버튼: 메시지 창 위로 올린다 */
+  #dpad { bottom: 84px; }
+}
+
+/* 랭크 변화: PC는 예전처럼 이름 그대로 이어서, 휴대폰은 줄임말을 고정 폭 칸(한 줄 4칸)에 가지런히 */
+#hud .sgrid { display: contents; }
+@media (max-width: 800px) {
+  #hud .stgs { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 4px; }
+  #hud .sgrid { display: grid; grid-template-columns: repeat(4, 3.5em); gap: 1px 4px; font-size: 10px; }
+  #hud .sgrid > span { white-space: nowrap; text-align: left; }
+}
+
+/* 설정에서 터치 조작을 끈 경우: 터치 기기여도 방향 버튼·조이스틱을 숨긴다 */
+body.notouch #dpad, body.notouch #vpad { display: none !important; }
+
+/* 리플렉터·빛의장막 등 턴 효과 (상태 창) */
+#hud .effs { display: flex; flex-wrap: wrap; gap: 2px 6px; }
+#hud .eff { padding: 0 5px; border-radius: 4px; white-space: nowrap; font-size: 12px; }
+#hud .eff.good { background: #2e6fd04d; color: #bfe0ff; } #hud .eff.bad { background: #c0404d4d; color: #ffc4c4; }
+#hud .peff { font-style: normal; font-size: 10px; margin-left: 2px; }
+@media (max-width: 800px) {
+  #hud .effs { grid-area: effs; } #hud .eff { font-size: 10px; padding: 0 4px; }
+  #hud { grid-template-areas: "floor floor stgs" "lvl belly stgs" "hp hp party" "held held party" "effs effs party"; }
+}
+
+/* 조작 패드 설정: ABXY 버튼 할당 */
+.vp-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin-bottom: 8px; }
+@media (max-width: 800px) { .vp-btns { grid-template-columns: minmax(0, 1fr); } }
+.vp-btns label { display: flex; align-items: center; gap: 6px; }
+.vp-btns select { flex: 1; min-width: 0; }
+
+/* 컨트롤러: RB를 누르고 있는 동안 기술 칸에 누를 버튼 표시 */
+body.gp-skill #moves .mv { box-shadow: 0 0 0 2px var(--accent); }
+body.gp-skill #moves .mv .k::after { color: #fff; background: #0008; border-radius: 4px; padding: 0 4px; margin-left: 3px; }
+body.gp-skill #moves .mv[data-slot="0"] .k::after { content: "A"; } body.gp-skill #moves .mv[data-slot="1"] .k::after { content: "B"; }
+body.gp-skill #moves .mv[data-slot="2"] .k::after { content: "X"; } body.gp-skill #moves .mv[data-slot="3"] .k::after { content: "Y"; }
+
+/* PC에서 조이스틱 모드: 기술 2×2 오른쪽(버튼 줄 자리)에 조이스틱·ABXY */
+@media (min-width: 801px) {
+  #controls #vpad { flex: 1; min-width: 0; margin: 0; }
+}
+
+/* 게임 화면 위 메시지 창: 긴 메시지는 잘리지 않게 줄바꿈 (PC·태블릿·휴대폰 모두. 넘치면 오래된 줄부터 통째로 빠지고, 누르면 전체 기록) */
+#view-wrap #log div { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+
+/* 고르기 창·동료 카드: 지닌 물건 아이콘 (초상화 오른쪽 아래) */
+.rcard { position: relative; }
+
+/* 터치 기기(특히 iOS 사파리): 버튼을 길게 누를 때 글자가 선택·드래그되거나 메뉴(돋보기·복사)가 뜨지 않게.
+   입력칸·코드 칸(input, textarea)은 그대로 복사·붙여넣기 된다 */
+button, .btn, .rcard, .pk, .mv, .vit, #town-tabs, .town-top, .town-subs, #actions, #moves, #vpad, #dpad, #hud, #log, #view, #minimap, .modal .choices, .roster, .dg-mons {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+button img, .rcard img, .pk img, #face { -webkit-user-drag: none; user-drag: none; -webkit-touch-callout: none; }

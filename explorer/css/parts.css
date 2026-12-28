@@ -1,0 +1,188 @@
+/* 게임 전체의 부품: 색, 글꼴, 단추, 줄, 탭, 고르는 칸, 창. 마을·처음 화면·창이 함께 쓴다. 던전 화면은 dungeon.css, 밝은 색은 light.css
+   상자와 테두리 대신 빈 곳으로 나눈다. 노랑은 누르는 곳과 지금 고른 것, 빨강은 할 일과 모자람 */
+:root {
+  --bg: #1a1a1c; --up: #26262a; --panel: #1a1a1ce6; --up2: #323237; --line: #303034; --text: #f5f2ea; --dim: #a8a59e; --accent: #ffd42e;
+  --go: #ffd42e; --go-d: #d79a13; --go-ink: #2b2100; --todo: #ff5b4d; --danger: #ff8b73;
+  --off: #77757a; --off-text: #67656a; --hint: #8b8890; --low: #202023; --edge: #29292d; --thumb: #56555a; --ink: 255 255 255;   /* 못 누르는 단추, 칸 안의 안내, 창과 가려진 칸, 빈 칸의 테두리, 스크롤 막대, 덧칠 */
+  --cut: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px));
+}
+html, body { font: 15px/20px 'Galmuri14', 'Galmuri11', 'Noto Sans KR', sans-serif; font-synthesis: none; }
+:is(#town-screen, #title-screen, #modal-root) { word-break: keep-all; }
+:is(#town-screen, #title-screen, #modal-root) :is(b, h3, h4, th) { font-weight: normal; }
+:is(#town-screen, #title-screen, #modal-root) .tiny { font: 12px/16px 'Galmuri11', sans-serif; }
+:is(#town-screen, #title-screen, #modal-root) .ico.big { font-size: 24px; }
+
+/* 제목 */
+#town-screen #tab-content h3, #modal-root .modal-body h3 { font-size: 15px; color: var(--text); margin: 20px 0 8px; }
+#town-screen #tab-content section > h3:first-child, #town-screen #tab-content .town-body > h3:first-child { margin: 0 0 4px; line-height: 32px; }
+:is(#town-screen, #title-screen, #modal-root) h4 { font: 12px/16px 'Galmuri11', sans-serif; color: var(--dim); margin: 14px 0 4px; }
+
+/* 단추: 큰 결정은 노란 판, 나머지는 어두운 판. 줄 안에서는 글자만 */
+:is(#town-screen, #title-screen, #modal-root) .btn { font: inherit; font-weight: normal; color: var(--go-ink); background: var(--go); border: 0; border-radius: 0; padding: 8px 16px 10px; clip-path: var(--cut); box-shadow: inset 0 -4px var(--go-d); text-shadow: none; }
+:is(#town-screen, #title-screen, #modal-root) .btn:hover:not(:disabled) { filter: brightness(1.08); }
+:is(#town-screen, #title-screen, #modal-root) .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 -2px var(--go-d); }
+:is(#town-screen, #title-screen, #modal-root) .btn.ghost { color: var(--text); background: var(--up); box-shadow: none; padding: 8px 14px; }
+:is(#town-screen, #title-screen, #modal-root) .btn.ghost.danger { color: var(--danger); }
+:is(#town-screen, #title-screen, #modal-root) .btn.sm { padding: 6px 12px; box-shadow: none; }
+:is(#town-screen, #title-screen, #modal-root) .btn.big { font: bold 24px/28px 'Galmuri11', sans-serif; padding: 20px 32px 26px; box-shadow: inset 0 -6px var(--go-d); }
+:is(#town-screen, #title-screen, #modal-root) .btn:disabled { opacity: 1; color: var(--off); background: var(--up); box-shadow: none; }
+:is(#town-screen, #title-screen, #modal-root) :is(.row, .sort-row, .home-head, .who, .move-row) .btn.sm { color: var(--accent); background: none; border: 0; clip-path: none; padding: 8px 4px; margin: 0 2px; }
+:is(#town-screen, #title-screen, #modal-root) :is(.row, .sort-row, .home-head, .who, .move-row) .btn.sm.ghost { color: var(--dim); }
+:is(#town-screen, #title-screen, #modal-root) :is(.row, .sort-row, .home-head, .who, .move-row) .btn.sm:hover:not(:disabled) { color: var(--text); background: none; border: 0; filter: none; }
+:is(#town-screen, #title-screen, #modal-root) :is(.row, .sort-row, .home-head, .who, .move-row) .btn.sm:disabled { color: var(--off-text); background: none; }
+:is(#town-screen, #title-screen, #modal-root) :is(button, summary, select, input):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.touch :is(#town-screen, #modal-root) .row .btn.sm { min-height: 44px; }
+.touch :is(#town-screen, #modal-root) .row { padding: 1px 0; }
+
+/* 탭: 밑줄 하나 */
+:is(#town-screen, #title-screen, #modal-root) .dex-tabs { gap: 24px; margin: 0 0 12px; }
+:is(#town-screen, #title-screen, #modal-root) .dex-tabs button { font: inherit; color: var(--dim); background: none; border: 0; border-radius: 0; padding: 4px 0 8px; white-space: nowrap; }
+:is(#town-screen, #title-screen, #modal-root) .dex-tabs button:hover { color: var(--text); }
+:is(#town-screen, #title-screen, #modal-root) .dex-tabs button.on { color: var(--text); background: none; font-weight: normal; box-shadow: inset 0 -4px var(--go); }
+
+/* 줄: 바탕 없이 나란히 */
+:is(#town-screen, #title-screen, #modal-root) .row { gap: 10px; min-height: 46px; padding: 5px 0; margin: 0; background: none; border: 0; border-radius: 0; }
+:is(#town-screen, #title-screen, #modal-root) .row.clickable:hover { background: var(--up); }
+:is(#town-screen, #title-screen, #modal-root) .row > .btn { flex: none; }
+:is(#town-screen, #title-screen, #modal-root) .sort-row { color: var(--dim); flex-wrap: wrap; gap: 0 10px; min-height: 40px; }
+:is(#town-screen, #title-screen, #modal-root) .store-list .row:not(.mons-row) { flex-wrap: nowrap; }
+#town-screen .mons-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 500px), 1fr)); gap: 0 32px; }
+#town-screen .mons-row .grow { flex: 1 1 130px; }
+:is(#town-screen, #title-screen, #modal-root) .move-pick > * { flex: none; }
+:is(#town-screen, #title-screen, #modal-root) .row:has(> .grow > .dim:not(span)) { padding: 10px 0; }
+#town-screen .store-name { display: flex; align-items: center; gap: 8px; }
+.row :is(.store-name, .grow) > .ico:not(.gfx-ico), .row > .ico:not(.gfx-ico) { flex: none; display: inline-block; width: 33px; text-align: center; font-size: 24px; line-height: 32px; vertical-align: middle; }
+#town-screen .store-name { cursor: pointer; }
+:is(.row, .store-name, .modal-title) > .gfx-ico, .row > .grow > .gfx-ico { zoom: 2; margin-right: 1px; }
+:is(#town-screen, #title-screen, #modal-root) .btns { gap: 8px; margin: 8px 0; }
+:is(#town-screen, #title-screen, #modal-root) .move-row { min-height: 36px; border-radius: 0; gap: 10px; }
+:is(#town-screen, #title-screen, #modal-root) .move-row .pp { font: 12px/16px 'Galmuri11', sans-serif; }
+:is(#town-screen, #title-screen, #modal-root) .cc-moves { border: 0; padding: 8px 0 0; }
+:is(#town-screen, #title-screen, #modal-root) .cc-name { color: var(--text); }
+
+/* 그림·꼬리표·막대 */
+:is(#town-screen, #title-screen, #modal-root) .portrait { border: 0; border-radius: 0; background: var(--up); }
+:is(#town-screen, #title-screen, #modal-root) .portrait:not(.xs) { clip-path: var(--cut); }
+:is(#town-screen, #title-screen, #modal-root) .portrait.big { width: 80px; height: 80px; }
+:is(#town-screen, #title-screen, #modal-root) .portrait.xs { width: 20px; height: 20px; }
+:is(#town-screen, #title-screen, #modal-root) .type { font: 12px/18px 'Galmuri11', sans-serif; padding: 0 6px; border-radius: 0; margin: 0 4px 0 0; }
+:is(#town-screen, #title-screen, #modal-root) :is(.tag, .tal-grade, .sig-lv, i.clear, i.rogue) { font: 12px/18px 'Galmuri11', sans-serif; border-radius: 0; padding: 0 6px; }
+:is(#town-screen, #title-screen, #modal-root) .tag { background: var(--up2); }
+:is(#town-screen, #title-screen, #modal-root) .bar { height: 6px; border: 0; border-radius: 0; background: var(--up2); }
+:is(#town-screen, #title-screen, #modal-root) .sbar { height: 8px; border-radius: 0; background: var(--up); }
+:is(#town-screen, #title-screen, #modal-root) .rank-badge { border-radius: 0; }
+
+/* 칸 */
+:is(#town-screen, #title-screen, #modal-root) :is(input:not([type=checkbox], [type=range], [type=file]), select, textarea) { font: inherit; max-width: 100%; min-height: 36px; color: var(--text); background: var(--up); border: 0; border-radius: 0; padding: 6px 10px; }
+:is(#town-screen, #title-screen, #modal-root) input::placeholder { color: var(--hint); }
+:is(#town-screen, #title-screen, #modal-root) input[type=checkbox] { accent-color: var(--go); }
+#town-screen .sort-row select { background: none; color: var(--dim); }
+#town-screen option { background: var(--up); color: var(--text); }
+#town-screen .sig-q { width: 100%; margin: 6px 0; }
+
+/* 접어 둔 칸 */
+.fold { border-top: 2px solid var(--line); }
+.fold > summary { display: flex; align-items: center; gap: 8px; min-height: 50px; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: '▶'; font: 12px/16px 'Galmuri11', sans-serif; color: var(--dim); margin-left: auto; }
+.fold[open] > summary::after { content: '▼'; }
+.fold > summary:hover { color: var(--accent); }
+.fold[open] { padding-bottom: 14px; }
+
+:is(#town-screen, #title-screen, #modal-root) :is(.fold, .vit) .btn.sm:not(.ghost, :disabled) { color: var(--accent); background: var(--up); }
+:is(#town-screen, #title-screen, #modal-root) .vit .btn.sm { background: var(--up2); }
+
+/* 말풍선 */
+:is(#town-screen, #title-screen, #modal-root) .host-bubble { background: var(--panel); border: 0; border-radius: 0; box-shadow: none; clip-path: var(--cut); padding: 8px 14px; }
+:is(#town-screen, #title-screen, #modal-root) .host-bubble::before { display: none; }
+:is(#town-screen, #title-screen, #modal-root) .host-bubble b { font: 12px/16px 'Galmuri11', sans-serif; color: var(--accent); }
+:is(#town-screen, #title-screen, #modal-root) .host .portrait { border-radius: 0; box-shadow: none; }
+
+/* 던전 카드: 왼쪽 위의 무늬는 그 던전의 바닥과 벽 색 */
+#town-screen .cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; padding: 0; }
+#town-screen .card { background: var(--up); border: 0; border-radius: 0; box-shadow: none; clip-path: var(--cut); padding: 14px 16px; gap: 6px; }
+#town-screen .card.locked { filter: none; opacity: .55; }
+#town-screen .card.dg .dg-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 15px; }
+#town-screen .card.dg .dg-head::before { content: ''; width: 20px; height: 20px; margin-right: 4px; background: conic-gradient(var(--c1) 25%, var(--c2) 0 50%, var(--c1) 0 75%, var(--c2) 0) 0 0 / 10px 10px; }
+#town-screen .card .note { font: 12px/16px 'Galmuri11', sans-serif; color: var(--dim); }
+#town-screen .card .btn.ghost { background: var(--up2); }
+#town-screen .card.dg .btn:not(.ghost, :disabled) { color: var(--accent); background: var(--up2); box-shadow: none; padding: 8px 14px; }
+#town-screen .card .btn:disabled { background: var(--up2); }
+
+/* 고르는 칸들: 도감, 재능, 모습, 업적 */
+:is(#town-screen, #title-screen, #modal-root) :is(.pk, .rcard, .tal, .ach, .vit, .medal-row, .gift-box, .md-flavor, .rank-me, .log-history, .tm-box) { background: var(--up); border: 0; border-radius: 0; box-shadow: none; }
+:is(#town-screen, #title-screen, #modal-root) :is(.pk, .rcard) { font: 12px/16px 'Galmuri11', sans-serif; clip-path: var(--cut); }
+:is(#town-screen, #title-screen, #modal-root) :is(.pk, .rcard):hover { background: var(--up2); }
+:is(#town-screen, #title-screen, #modal-root) .pk.unseen { background: var(--low); }
+:is(#town-screen, #title-screen, #modal-root) :is(.rcard, .tal).on { background: var(--up2); box-shadow: inset 0 -4px var(--go); }
+:is(#town-screen, #title-screen, #modal-root) :is(.rcard.here, .tal.new) { background: var(--up2); box-shadow: inset 0 0 0 4px var(--go); }
+:is(#town-screen, #title-screen, #modal-root) .tal { padding: 8px 12px; min-height: 52px; }
+:is(#town-screen, #title-screen, #modal-root) .tal.empty { background: none; box-shadow: inset 0 0 0 2px var(--edge); }
+:is(#town-screen, #title-screen, #modal-root) .tal.empty.on { box-shadow: inset 0 0 0 2px var(--go); }
+:is(#town-screen, #title-screen, #modal-root) .ach { padding: 10px 12px; } :is(#town-screen, #title-screen, #modal-root) .ach:not(.ok) { opacity: .75; }
+#town-screen .mon-pick-face { border: 0; border-radius: 0; padding: 4px; } #town-screen .mon-pick-face.on { box-shadow: inset 0 -4px var(--go); }
+#town-screen .mon-pick-face .portrait.xs { width: 40px; height: 40px; }
+#town-screen .dojo-mats .btn { color: var(--text); background: var(--up); box-shadow: none; padding: 8px 14px 12px; }
+#town-screen .dojo-mats .btn:not(.ghost) { background: var(--up2); box-shadow: inset 0 -4px var(--go); }
+#town-screen .dojo-mats .lack { color: var(--danger); }
+:is(#town-screen, #title-screen, #modal-root) .btn:not(.ghost) .dim { color: inherit; }
+:is(#town-screen, #title-screen, #modal-root) .dex-table th { background: var(--bg); border-bottom: 2px solid var(--line); }
+:is(#town-screen, #title-screen, #modal-root) .dex-table td { border-bottom: 0; padding: 7px 6px; }
+:is(#town-screen, #title-screen, #modal-root) .dex-table tr[data-dexmove]:hover { background: var(--up); }
+
+:is(#town-screen, #title-screen, #modal-root) .dex-rate { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 4px 32px; margin-bottom: 12px; }
+:is(#town-screen, #title-screen, #modal-root) .dex-rate .bar { display: block; width: auto; margin: 4px 0 0; }
+:is(#town-screen, #title-screen, #modal-root) .picker-bar { align-items: center; }
+
+/* 창 */
+#modal-root .modal-back { background: #000b; }
+#modal-root .modal { background: var(--low); border: 0; border-radius: 0; box-shadow: none; clip-path: var(--cut); padding: 20px 24px; }
+.toast.pmd-box { font: 15px/20px 'Galmuri14', 'Galmuri11', sans-serif; color: #1a1a1c; background: #f5f2ea; border: 0; border-radius: 0; box-shadow: none; padding: 10px 20px; width: max-content; max-width: 88vw; }
+#modal-root .modal-title { font: bold 24px/28px 'Galmuri11', sans-serif; color: var(--text); text-shadow: none; letter-spacing: 0; margin-bottom: 14px; }
+#modal-root .modal-x { border-radius: 0; border: 0; width: 44px; height: 44px; }
+#modal-root :is(.modal-body, .choice-list, .picker, .move-pick, .mg-list, .tm-box), .tm-box { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }
+#modal-root .choice-list { flex-shrink: 20; }   /* 창이 낮으면 설명보다 고르는 목록이 먼저 스크롤된다 */
+#modal-root .dex-tabs { flex-wrap: wrap; row-gap: 0; }
+#modal-root .choice { flex: none; min-height: 40px; border-radius: 0; padding: 8px 12px; }
+#modal-root .choice.sel { color: var(--text); background: var(--up2); box-shadow: none; }
+#modal-root .choice.sel :is(.cursor) { color: var(--go); } #modal-root .choice.sel .sub { color: var(--dim); }
+#modal-root .story-portrait { border: 0; border-radius: 0; clip-path: var(--cut); }
+#modal-root .story-name { color: var(--accent); }
+#modal-root .story-stage { border-radius: 0; }
+
+@media (max-width: 800px) and (orientation: portrait), (max-height: 520px) and (orientation: landscape) {
+  #modal-root .modal { padding: 14px 16px; }
+  :is(#town-screen, #title-screen, #modal-root) .dex-tabs { gap: 16px; }
+  #town-screen .town-subs .dex-tabs button { font: 12px/16px 'Galmuri11', sans-serif; padding: 8px 0; }
+  .town-subs:not(.duo-subs) .dim { display: none; }
+  #town-screen .cards { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .ach-list { grid-template-columns: 1fr; }
+  :is(#town-screen, #title-screen, #modal-root) .btn.big { padding: 15px 20px 19px; }
+  #town-screen .home .host-bubble { font: 12px/16px 'Galmuri11', sans-serif; padding: 6px 10px; }
+  #town-screen .sort-row { gap: 0 4px; } #town-screen .sort-row :is(.btn.sm, select) { font: 12px/16px 'Galmuri11', sans-serif; }
+  #town-screen .mon-pick-face { padding: 2px; }
+  :is(#town-screen, #title-screen, #modal-root) :is(.dex-table, .move-row) { font: 12px/16px 'Galmuri11', sans-serif; }
+  :is(#town-screen, #title-screen, #modal-root) .move-row { gap: 6px; } :is(#town-screen, #title-screen, #modal-root) .dex-table :is(td, th) { padding: 8px 3px; }
+}
+@media (max-height: 520px) and (orientation: landscape) { :is(#town-screen, #title-screen, #modal-root) .btn.big { font-size: 12px; line-height: 16px; } }
+@media (max-width: 800px) and (orientation: portrait) { #town-screen .mons-row .grow { flex: 1 0 calc(100% - 84px); } }
+
+/* ── 처음 화면 ── 위에 아무 포켓몬 일곱의 초상화 */
+#title-screen { align-items: center; justify-content: center; background: var(--bg); }
+#title-screen .title-box { width: min(640px, 100vw); padding: 16px; }
+#title-deco { display: flex; justify-content: center; gap: 8px; margin-bottom: 32px; }
+#title-deco .deco { width: 80px; height: 80px; image-rendering: pixelated; clip-path: var(--cut); background: var(--up); }
+#title-screen h1 { font: bold 72px/76px 'Galmuri11', sans-serif; letter-spacing: -3px; color: var(--text); margin: 0; white-space: nowrap; }
+#title-screen .ex-mark { color: var(--accent); }
+#title-screen h1 small { display: block; font: 15px/20px 'Galmuri14', sans-serif; letter-spacing: 0; color: var(--dim); margin-top: 4px; }
+#title-screen #title-sub { font: 12px/16px 'Galmuri11', sans-serif; margin: 6px 0 24px; }
+#title-screen .btn.big { min-width: 280px; }
+#title-dev:not(:empty) { margin-top: 12px; }
+#title-screen #title-beta { font: 12px/16px 'Galmuri11', sans-serif; margin: 16px 0 8px; }
+#title-back .btn { display: inline-block; text-decoration: none; }
+@media (max-width: 800px) and (orientation: portrait) { #title-screen h1 { font-size: 48px; line-height: 52px; letter-spacing: -3px; white-space: normal; } #title-deco .deco { width: 40px; height: 40px; } }
+@media (max-height: 520px) and (orientation: landscape) {
+  #title-screen .title-box { padding: 8px 16px; }
+  #title-deco { margin-bottom: 12px; } #title-deco .deco { width: 40px; height: 40px; }
+  #title-screen h1 { font-size: 48px; line-height: 52px; letter-spacing: -2px; } #title-screen #title-sub { margin: 4px 0 12px; }
+}

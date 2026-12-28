@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- 공유 파일과 그림 경로가 문서 기준이라 기준을 저장소 루트로 옮긴다. 다른 어떤 주소보다 먼저 와야 한다. href="#" 는 기존 게임으로 나가므로 쓰지 않는다 -->
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미궁 탐험대 EX</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<meta name="theme-color" content="#1a1a1c">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+<link rel="stylesheet" href="explorer/css/style.css?v=0.9">
+<link rel="stylesheet" href="explorer/css/controls.css?v=0.9">
+<link rel="stylesheet" href="explorer/css/theme.css?v=0.9">
+<link rel="stylesheet" href="explorer/css/town.css?v=0.9">
+<link rel="stylesheet" href="explorer/css/parts.css?v=0.9">
+<link rel="stylesheet" href="explorer/css/dungeon.css?v=0.9">
+<link rel="stylesheet" href="explorer/css/light.css?v=0.9">
+<script src="explorer/js/ex.js?v=0.9"></script>
+<script src="explorer/js/view/skin.js?v=0.9"></script>
+</head>
+<body>
+<div id="title-screen" class="screen">
+  <div class="title-box">
+    <div id="title-deco"></div>
+    <h1>미궁 탐험대<span class="ex-mark">EX</span><small>포켓몬 팬 게임</small></h1>
+    <p id="title-sub" class="dim"></p>
+    <button id="btn-start" class="btn big">시작</button>
+    <div id="title-acct"></div>
+    <div id="title-dev"></div>
+    <p id="title-beta">베타 버전 · 업데이트로 세이브가 바뀔 수 있음</p>
+    <div id="title-back"><a class="btn ghost" href="index.html">기존 미궁 탐험대로</a></div>
+    <p class="dim tiny">비상업적 팬 게임 · 스프라이트: PMD SpriteCollab (CC BY-NC 4.0)</p>
+  </div>
+</div>
+
+<div id="town-screen" class="screen">
+  <header class="town-top">
+    <span id="town-money" class="money"></span>
+    <button id="town-rank"></button>
+    <button id="town-goal"></button>
+    <span id="town-online" class="town-online" hidden></span>
+    <button id="update-note" class="update-note" hidden></button>
+    <button id="town-set"></button>
+  </header>
+  <!-- 목록 일곱과 가운데 화면. 표는 explorer/js/view/town/places.js -->
+  <div class="town-main">
+    <nav id="town-tabs"></nav>
+    <main id="tab-content"></main>
+  </div>
+  <input type="file" id="save-file" accept=".json,application/json" hidden>
+</div>
+
+<div id="dungeon-screen" class="screen">
+  <div id="hud" class="pmd-box"></div>
+  <div id="view-wrap">
+    <canvas id="view"></canvas>
+    <canvas id="minimap"></canvas>
+    <div id="floor-banner"></div>
+    <div id="auto-ind"></div>
+    <div id="wind-ind"></div>
+    <div id="map-legend" class="pmd-box"><span><i style="background:#ff0"></i>나</span><span><i style="background:#f44"></i>적</span><span><i style="background:#39f"></i>계단</span>
+      <span><i style="background:#3fc"></i>아이템</span><span><i style="background:#fc3"></i>돈</span><span><i style="background:#f0f"></i>의뢰품</span><span><i style="background:#f80"></i>함정</span>
+      <span class="dim">가 본 곳을 누르면 이동 · 아무 키나 지도 버튼을 누르면 닫기</span></div>
+    <div id="face-box" class="pmd-box"><img id="face" alt=""></div>
+    <div id="dpad" aria-label="방향 버튼">
+      <button data-dx="-1" data-dy="-1">↖</button><button data-dx="0" data-dy="-1">↑</button><button data-dx="1" data-dy="-1">↗</button>
+      <button data-dx="-1" data-dy="0">←</button><button class="face" data-face title="누른 뒤 방향: 제자리에서 방향만 바꾸기">↻</button><button data-dx="1" data-dy="0">→</button>
+      <button data-dx="-1" data-dy="1">↙</button><button data-dx="0" data-dy="1">↓</button><button data-dx="1" data-dy="1">↘</button>
+    </div>
+  </div>
+  <div id="bottom">
+    <div id="log" class="pmd-box"></div>
+    <div id="controls">
+      <div id="moves"></div>
+      <div id="actions">
+        <button data-k="attack" title="Space">공격</button>
+        <button data-k="explore" title="O: 적이 없으면 자동 이동, 적이 보이면 자동 전투 한 턴">자동 <kbd>O</kbd></button>
+        <button data-k="tactic" title="V: 동료 정보·작전" hidden>동료 <kbd>V</kbd></button>
+        <button data-k="rest" title="R">휴식 <kbd>R</kbd></button>
+        <button data-k="wait" title="X">대기</button>
+        <button data-k="stairs" title="G">계단 <kbd>G</kbd></button>
+        <button data-k="mission" title="J">임무 <kbd>J</kbd></button>
+        <button data-k="map" title="N">지도 <kbd>N</kbd></button>
+        <button data-k="bag" title="I">가방 <kbd>I</kbd></button>
+        <button data-k="look" title="K 또는 칸 우클릭">조사 <kbd>K</kbd></button>
+        <button data-k="quick" title="빠른 사용 (T)">빠른사용 <kbd>T</kbd></button>
+        <button data-k="gimmick" title="5: Z기술·다이맥스·테라스탈" hidden>기믹 <kbd>5</kbd></button>
+        <button data-k="menu" title="Esc">메뉴</button>
+        <button data-k="padset" class="vp-only" title="조작 패드 설정">조작</button>
+      </div>
+    </div>
+  </div>
+  <!-- 터치 화면용 조이스틱·ABXY (js/dungeon.js initVpad). 설정에서 '방향 버튼'을 고르면 숨는다 -->
+  <div id="vpad">
+    <div class="vp-grp vp-stick" data-grp="js"><div class="vp-base"><div class="vp-thumb"></div></div></div>
+    <div class="vp-grp vp-facegrp" data-grp="face"><button class="vp-face" title="누른 뒤 방향: 제자리에서 방향만 바꾸기">↻</button></div>
+    <div class="vp-grp vp-abxy" data-grp="abxy">
+      <button data-b="x" class="vp-x">X<small>행동</small></button><button data-b="y" class="vp-y">Y<small>조사</small></button>
+      <button data-b="a" class="vp-a">A<small>공격</small></button><button data-b="b" class="vp-b">B<small>자동</small></button>
+    </div>
+    <div class="vp-edit-note">조이스틱·↻·ABXY를 하나씩 끌어서 옮긴 뒤 누르세요 <button class="btn sm" data-vpdone>배치 끝</button></div>
+  </div>
+</div>
+
+<div id="modal-root"></div>
+
+<!-- explorer/js/ 는 복사본, js/ 는 기존 게임과 공유 (읽기 전용, ?v= 는 루트 index.html 과 같게). explorer/ 의 ?v= 는 새 게임의 버전(GAME_VERSION)과 같게. 표는 explorer/docs/architecture.md -->
+<script src="js/config.js?v=148"></script>
+<script src="js/lang.js?v=148"></script>
+<script>if (LANG === 'en') document.write('<script src="js/lang_en.js?v=148"><\/script>');</script>
+<script src="js/data.js?v=148"></script>
+<script src="js/eggmoves.js?v=148"></script>
+<script src="js/extramoves.js?v=148"></script>
+<script src="js/oldmoves.js?v=148"></script>
+<script src="js/terrainmoves.js?v=148"></script>
+<script src="js/champmoves.js?v=148"></script>
+<script src="js/extramegas.js?v=148"></script>
+<!-- 새 시스템 (EX): 아래층부터. 복사본이 읽히면서 수치 표를 쓰므로 먼저 부른다. DATA 와 복사본의 함수는 함수 안에서만 쓴다 -->
+<script src="explorer/js/data/balance.js?v=0.9"></script>
+<script src="explorer/js/data/layouts.js?v=0.9"></script>
+<script src="explorer/js/data/growth.js?v=0.9"></script>
+<script src="explorer/js/data/skymoves.js?v=0.9"></script>
+<script src="explorer/js/data/statmoves.js?v=0.9"></script>
+<script src="explorer/js/data/ailmoves.js?v=0.9"></script>
+<script src="explorer/js/data/effectmoves.js?v=0.9"></script>
+<script src="explorer/js/data/matchups.js?v=0.9"></script>
+<script src="explorer/js/data/rangekinds.js?v=0.9"></script>
+<script src="explorer/js/data/moveranges.js?v=0.9"></script>
+<script src="explorer/js/data/movefix.js?v=0.9"></script>
+<script src="explorer/js/data/statuses.js?v=0.9"></script>
+<script src="explorer/js/data/story.js?v=0.9"></script>
+<script src="explorer/js/data/stage.js?v=0.9"></script>
+<script src="explorer/js/data/terrainfx.js?v=0.9"></script>
+<script src="explorer/js/data/weatherfx.js?v=0.9"></script>
+<script src="explorer/js/data/bigfx.js?v=0.9"></script>
+<script src="explorer/js/data/bigsheets.js?v=0.9"></script>
+<script src="explorer/js/data/quests.js?v=0.9"></script>
+<script src="explorer/js/data/icons.js?v=0.9"></script>
+<script src="explorer/js/data/itemgroups.js?v=0.9"></script>
+<script src="explorer/js/data/recruitrates.js?v=0.9"></script>
+<script src="explorer/js/data/partnertalk.js?v=0.9"></script>
+<script src="explorer/js/data/iqtables.js?v=0.9"></script>
+<script src="explorer/js/data/gummies.js?v=0.9"></script>
+<script src="explorer/js/data/itemgrades.js?v=0.9"></script>
+<script src="explorer/js/data/labels.js?v=0.9"></script>
+<script src="explorer/js/data/skills.js?v=0.9"></script>
+<script src="explorer/js/data/gimmicks.js?v=0.9"></script>
+<script src="explorer/js/data/bossmoves.js?v=0.9"></script>
+<script src="explorer/js/data/talents.js?v=0.9"></script>
+<script src="explorer/js/rules/util.js?v=0.9"></script>
+<script src="explorer/js/rules/grid.js?v=0.9"></script>
+<script src="explorer/js/rules/types.js?v=0.9"></script>
+<script src="explorer/js/rules/stats.js?v=0.9"></script>
+<script src="explorer/js/rules/exp.js?v=0.9"></script>
+<script src="explorer/js/rules/moves.js?v=0.9"></script>
+<script src="explorer/js/rules/damage.js?v=0.9"></script>
+<script src="explorer/js/rules/ranges.js?v=0.9"></script>
+<script src="explorer/js/rules/moveset.js?v=0.9"></script>
+<script src="explorer/js/rules/recruit.js?v=0.9"></script>
+<script src="explorer/js/rules/iq.js?v=0.9"></script>
+<script src="explorer/js/rules/body.js?v=0.9"></script>
+<script src="explorer/js/rules/gimmick.js?v=0.9"></script>
+<script src="explorer/js/rules/talent.js?v=0.9"></script>
+<script src="explorer/js/rules/floors.js?v=0.9"></script>
+<script src="explorer/js/systems/change.js?v=0.9"></script>
+<script src="explorer/js/systems/growth.js?v=0.9"></script>
+<script src="explorer/js/systems/loot.js?v=0.9"></script>
+<script src="explorer/js/systems/rest.js?v=0.9"></script>
+<script src="explorer/js/systems/ailments.js?v=0.9"></script>
+<script src="explorer/js/systems/combat.js?v=0.9"></script>
+<script src="explorer/js/systems/movetable.js?v=0.9"></script>
+<script src="explorer/js/systems/english.js?v=0.9"></script>
+<script src="explorer/js/systems/roster.js?v=0.9"></script>
+<script src="explorer/js/systems/recruit.js?v=0.9"></script>
+<script src="explorer/js/systems/evolve.js?v=0.9"></script>
+<script src="explorer/js/systems/quests.js?v=0.9"></script>
+<script src="explorer/js/systems/savemigrate.js?v=0.9"></script>
+<script src="explorer/js/systems/iq.js?v=0.9"></script>
+<script src="explorer/js/systems/skills.js?v=0.9"></script>
+<script src="explorer/js/systems/skillfx.js?v=0.9"></script>
+<script src="explorer/js/systems/stock.js?v=0.9"></script>
+<script src="explorer/js/systems/holding.js?v=0.9"></script>
+<script src="explorer/js/systems/floorgot.js?v=0.9"></script>
+<script src="explorer/js/systems/talents.js?v=0.9"></script>
+<script src="explorer/js/systems/training.js?v=0.9"></script>
+<script src="explorer/js/systems/chests.js?v=0.9"></script>
+<script src="explorer/js/systems/foemoves.js?v=0.9"></script>
+<script src="explorer/js/systems/loops.js?v=0.9"></script>
+<script src="explorer/js/systems/legacy.js?v=0.9"></script>
+<script src="explorer/js/systems/cafe.js?v=0.9"></script>
+<script src="explorer/js/systems/gimmicks.js?v=0.9"></script>
+<script src="explorer/js/systems/gimmickfx.js?v=0.9"></script>
+<script src="explorer/js/systems/partner.js?v=0.9"></script>
+<script src="explorer/js/systems/partnertalk.js?v=0.9"></script>
+<script src="explorer/js/view/pixicon.js?v=0.9"></script>
+<script src="explorer/js/view/speciespicker.js?v=0.9"></script>
+<script src="explorer/js/view/partnerpick.js?v=0.9"></script>
+<script src="explorer/js/view/talents.js?v=0.9"></script>
+<script src="explorer/js/view/loot.js?v=0.9"></script>
+<script src="explorer/js/view/floors.js?v=0.9"></script>
+<script src="explorer/js/view/rest.js?v=0.9"></script>
+<script src="explorer/js/view/guide/parts.js?v=0.9"></script>
+<script src="explorer/js/view/guide/first.js?v=0.9"></script>
+<script src="explorer/js/view/guide/battle.js?v=0.9"></script>
+<script src="explorer/js/view/guide/growth.js?v=0.9"></script>
+<script src="explorer/js/view/guide/gimmick.js?v=0.9"></script>
+<script src="explorer/js/view/guide/explore.js?v=0.9"></script>
+<script src="explorer/js/view/guide/after.js?v=0.9"></script>
+<script src="explorer/js/view/guide/diff.js?v=0.9"></script>
+<script src="explorer/js/view/skills.js?v=0.9"></script>
+<script src="explorer/js/view/gimmick.js?v=0.9"></script>
+<script src="explorer/js/view/gmax.js?v=0.9"></script>
+<script src="explorer/js/view/monlist.js?v=0.9"></script>
+<script src="explorer/js/view/dojo.js?v=0.9"></script>
+<script src="explorer/js/view/cafe.js?v=0.9"></script>
+<script src="explorer/js/view/sigshop.js?v=0.9"></script>
+<script src="explorer/js/view/recruitprompt.js?v=0.9"></script>
+<script src="explorer/js/view/label.js?v=0.9"></script>
+<script src="explorer/js/view/levelup.js?v=0.9"></script>
+<script src="explorer/js/view/bubble.js?v=0.9"></script>
+<script src="explorer/js/view/stagebg.js?v=0.9"></script>
+<script src="explorer/js/view/stage.js?v=0.9"></script>
+<script src="explorer/js/view/terrainfx.js?v=0.9"></script>
+<script src="explorer/js/view/weatherfx.js?v=0.9"></script>
+<script src="explorer/js/view/bigfx.js?v=0.9"></script>
+<script src="explorer/js/defs.js?v=0.9"></script>
+<script src="explorer/js/defs/items.js?v=0.9"></script>
+<script src="explorer/js/defs/drops.js?v=0.9"></script>
+<script src="explorer/js/defs/dungeons.js?v=0.9"></script>
+<script src="explorer/js/defs/play.js?v=0.9"></script>
+<script src="explorer/js/defs/trade.js?v=0.9"></script>
+<script src="explorer/js/concepts.js?v=0.9"></script>
+<script src="js/sprites.js?v=148"></script>
+<script src="explorer/js/mechanics.js?v=0.9"></script>
+<script src="explorer/js/moverules.js?v=0.9"></script>
+<script>if (LANG === 'en') document.write('<script src="explorer/js/moverules_en.js?v=0.9"><\/script>');</script>
+<script src="explorer/js/abilities.js?v=0.9"></script>
+<script>if (LANG === 'en') document.write('<script src="explorer/js/abilities_en.js?v=0.9"><\/script>');</script>
+<script src="explorer/js/forms.js?v=0.9"></script>
+<script src="explorer/js/ui.js?v=0.9"></script>
+<script src="explorer/js/story.js?v=0.9"></script>
+<script src="explorer/js/scenes.js?v=0.9"></script>
+<script>if (LANG === 'en') document.write('<script src="explorer/js/scenes_en.js?v=0.9"><\/script>');</script>
+<script src="music/loops.js?v=148" onerror="window.MUSIC_LOOPS = {}"></script>
+<script src="explorer/js/audio.js?v=0.9"></script>
+<script src="explorer/js/progress.js?v=0.9"></script>
+<script src="explorer/js/codes.js?v=0.9"></script>
+<script src="explorer/js/online.js?v=0.9"></script>
+<script src="explorer/js/tiles.js?v=0.9"></script>
+<script src="js/gfx.js?v=148"></script>
+<script src="js/fxsheets.js?v=148"></script>
+<script src="js/movesfx.js?v=148"></script>
+<script src="js/movefx.js?v=148"></script>
+<script src="explorer/js/dungeon/base.js?v=0.9"></script>
+<script src="explorer/js/dungeon/skills.js?v=0.9"></script>
+<script src="explorer/js/dungeon/map.js?v=0.9"></script>
+<script src="explorer/js/dungeon/mapgen.js?v=0.9"></script>
+<script src="explorer/js/dungeon/spawn.js?v=0.9"></script>
+<script src="explorer/js/dungeon/boss.js?v=0.9"></script>
+<script src="explorer/js/dungeon/floor.js?v=0.9"></script>
+<script src="explorer/js/dungeon/rest.js?v=0.9"></script>
+<script src="explorer/js/dungeon/path.js?v=0.9"></script>
+<script src="explorer/js/dungeon/field.js?v=0.9"></script>
+<script src="explorer/js/dungeon/moves.js?v=0.9"></script>
+<script src="explorer/js/dungeon/oneshot.js?v=0.9"></script>
+<script src="explorer/js/dungeon/hit.js?v=0.9"></script>
+<script src="explorer/js/dungeon/effects.js?v=0.9"></script>
+<script src="explorer/js/dungeon/status.js?v=0.9"></script>
+<script src="explorer/js/dungeon/conditions.js?v=0.9"></script>
+<script src="explorer/js/dungeon/faint.js?v=0.9"></script>
+<script src="explorer/js/view/dungeon/party.js?v=0.9"></script>
+<script src="explorer/js/dungeon/ai.js?v=0.9"></script>
+<script src="explorer/js/dungeon/turn.js?v=0.9"></script>
+<script src="explorer/js/dungeon/shop.js?v=0.9"></script>
+<script src="explorer/js/dungeon/step.js?v=0.9"></script>
+<script src="explorer/js/dungeon/items.js?v=0.9"></script>
+<script src="explorer/js/dungeon/helditem.js?v=0.9"></script>
+<script src="explorer/js/view/dungeon/bag.js?v=0.9"></script>
+<script src="explorer/js/dungeon/auto.js?v=0.9"></script>
+<script src="explorer/js/view/dungeon/render.js?v=0.9"></script>
+<script src="explorer/js/view/dungeon/hud.js?v=0.9"></script>
+<script src="explorer/js/view/dungeon/keys.js?v=0.9"></script>
+<script src="explorer/js/view/dungeon/info.js?v=0.9"></script>
+<script src="explorer/js/view/dungeon/ask.js?v=0.9"></script>
+<script src="explorer/js/view/dungeon/shop.js?v=0.9"></script>
+<script src="explorer/js/view/dungeon/pad.js?v=0.9"></script>
+<script src="explorer/js/view/dungeon/gamepad.js?v=0.9"></script>
+<script src="explorer/js/dungeon.js?v=0.9"></script>
+<script src="explorer/js/dex.js?v=0.9"></script>
+<script src="explorer/js/guide.js?v=0.9"></script>
+<script src="explorer/js/starter.js?v=0.9"></script>
+<script>applyLangData(); EX.systems.english.apply(); applyLangDom();</script>
+<script src="explorer/js/town/save.js?v=0.9"></script>
+<script src="explorer/js/town/cloud.js?v=0.9"></script>
+<script src="explorer/js/town/presence.js?v=0.9"></script>
+<script src="explorer/js/view/town/account.js?v=0.9"></script>
+<script src="explorer/js/town/rescueboard.js?v=0.9"></script>
+<script src="explorer/js/town/enter.js?v=0.9"></script>
+<script src="explorer/js/view/town/enter.js?v=0.9"></script>
+<script src="explorer/js/town/missions.js?v=0.9"></script>
+<script src="explorer/js/town/rank.js?v=0.9"></script>
+<script src="explorer/js/view/town/rank.js?v=0.9"></script>
+<script src="explorer/js/town/quests.js?v=0.9"></script>
+<script src="explorer/js/view/town/home.js?v=0.9"></script>
+<script src="explorer/js/town/storage.js?v=0.9"></script>
+<script src="explorer/js/view/town/quests.js?v=0.9"></script>
+<script src="explorer/js/view/town/dungeons.js?v=0.9"></script>
+<script src="explorer/js/view/town/places.js?v=0.9"></script>
+<script src="explorer/js/view/town/exchange.js?v=0.9"></script>
+<script src="explorer/js/view/town/shop.js?v=0.9"></script>
+<script src="explorer/js/view/town/board.js?v=0.9"></script>
+<script src="explorer/js/view/town/scene.js?v=0.9"></script>
+<script src="explorer/js/view/town/explore.js?v=0.9"></script>
+<script src="explorer/js/view/town/storage.js?v=0.9"></script>
+<script src="explorer/js/view/town/char.js?v=0.9"></script>
+<script src="explorer/js/town/care.js?v=0.9"></script>
+<script src="explorer/js/view/town/care.js?v=0.9"></script>
+<script src="explorer/js/view/town/info.js?v=0.9"></script>
+<script src="explorer/js/view/town/action.js?v=0.9"></script>
+<script src="explorer/js/town/moves.js?v=0.9"></script>
+<script src="explorer/js/view/town/moves.js?v=0.9"></script>
+<script src="explorer/js/town/mons.js?v=0.9"></script>
+<script src="explorer/js/view/town/mons.js?v=0.9"></script>
+<script src="explorer/js/town/legacy.js?v=0.9"></script>
+<script src="explorer/js/view/town/settings.js?v=0.9"></script>
+<script src="explorer/js/view/town/devaccount.js?v=0.9"></script>
+<script src="explorer/js/town/depart.js?v=0.9"></script>
+<script src="explorer/js/view/town/depart.js?v=0.9"></script>
+<script src="explorer/js/view/town/ending.js?v=0.9"></script>
+<script src="explorer/js/view/town/loops.js?v=0.9"></script>
+<script src="explorer/js/view/town/legacy.js?v=0.9"></script>
+<script src="explorer/js/view/town/intro.js?v=0.9"></script>
+<script src="explorer/js/town/sos.js?v=0.9"></script>
+<script src="explorer/js/view/town/sos.js?v=0.9"></script>
+<script src="explorer/js/view/town/finale.js?v=0.9"></script>
+<script src="explorer/js/town/finish.js?v=0.9"></script>
+<script src="explorer/js/view/town/finish.js?v=0.9"></script>
+<script src="explorer/js/view/town/menu.js?v=0.9"></script>
+<script src="explorer/js/view/town/screen.js?v=0.9"></script>
+<script src="explorer/js/main.js?v=0.9"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+/* 밝은 화면 (html.light, js/view/skin.js). 모양은 그대로 두고 색만 바꾼다. 맨 나중에 읽는다
+   노랑은 판에만 쓰고, 글자의 노랑(--accent)은 밝은 바탕에서 읽히게 짙은 호박색으로 */
+html.light {
+  color-scheme: light;
+  --bg: #f3f3f6; --up: #e3e3e9; --panel: #f3f3f6ee; --up2: #d3d3dc; --line: #d3d3dc; --text: #222228; --dim: #5e5e69; --accent: #8a5500;
+  --go: #ffd42e; --go-d: #d79a13; --go-ink: #2b2100; --todo: #e2402f; --danger: #b5331c;
+  --off: #92929d; --off-text: #92929d; --hint: #74747f; --low: #f3f3f6; --edge: #d3d3dc; --thumb: #a9a9b4; --ink: 0 0 0;
+  --pix-l: #6a6a75; --pix-f: #c9c9d2; --pix-s: #b7b7c2; --pix-on: #4a3600;
+}
+/* 게임 화면 위에 겹치는 지도와 글자는 어두운 색 그대로 */
+html.light :is(#minimap.big, #map-legend, #auto-ind, #wind-ind, .vp-edit-note) { --bg: #1a1a1c; --panel: #1a1a1ce6; --text: #f5f2ea; --dim: #a8a59e; --accent: #ffd42e; }
+html.light #map-legend { color: var(--text); }
+html.light #dungeon-screen #floor-banner { color: var(--text); }
+
+/* 색을 칠한 꼬리표 위의 글자는 흰색 */
+html.light :is(i.clear, i.rogue, .tag.job, #hud .st) { color: #fff; }
+html.light .tal-grade.g3 { color: #3a2600; }
+html.light .sig-lv { color: var(--go-ink); background: var(--go); }
+html.light :is(.info:hover, .vp-face.on, #dpad button.face.on) { color: var(--go-ink); background: var(--go); }
+
+html.light .vp-face:not(.on) { color: var(--text); }
+html.light #title-screen .ex-mark { color: #d98a00; }
+html.light .x2 { background: #35904a; } html.light .xh { background: #b84848; }   /* 상성표: 비치는 색 위의 흰 글자 */
+
+/* 밝은 색 글자 → 짙은 색 */
+html.light :is(a, .ab-link, .md-eff) { color: #1f5fa8; }
+html.light .ab-link { border-color: #1f5fa8; }
+html.light :is(.town-online, .sos-row .ok, .stats b.up, #hud .up) { color: #1f7a35; }
+html.light :is(.boss-intro b, .vol-num.loud, #hud .down, .mv.auto-off::after) { color: #b5331c; }
+html.light :is(.note.theme, .mastery, .star-mission, .gift-pips, .md-rule, .mons-fav.on, #hud .run-money) { color: #8a5500; }
+html.light .note { color: #6a4fa0; }
+html.light .vit .pips { color: #1f74a8; }
+html.light #hud .eff.good { color: #1c4f92; } html.light #hud .eff.bad { color: #97262f; }
+html.light #hud .gimmick.full b { color: #9a2f86; }
+html.light :is(#hud .bar) { background: #c6c6d0; }
+html.light #modal-root .choice.sel .cursor { color: #c78a00; }
+
+/* 메시지 */
+html.light #log div, html.light .log-history div { color: #4c4c57; } html.light #log div:last-child { color: #17171c; }
+html.light :is(#log, .log-history) div.super { color: #a35200; } html.light :is(#log, .log-history) div.weak { color: #51688a; } html.light :is(#log, .log-history) div.crit { color: #b3168f; text-shadow: none; }
+html.light :is(#log, .log-history) div.st-psn { color: #7a2fb5; } html.light :is(#log, .log-history) div.st-brn { color: #b8430f; } html.light :is(#log, .log-history) div.st-par { color: #856200; }
+html.light :is(#log, .log-history) div.st-slp { color: #3c50b0; } html.light :is(#log, .log-history) div.st-frz { color: #10718f; } html.light :is(#log, .log-history) div.st-cnf { color: #1f7a45; }
+
+/* 창과 알림: 바탕이 밝아서 뒤를 덜 어둡게, 알림은 거꾸로 어둡게 */
+html.light #modal-root .modal-back:not(.staged) { background: #0008; }
+html.light .toast.pmd-box { color: #f5f2ea; background: #2a2a30; }
+html.light #idle-cover { background: #000a; }

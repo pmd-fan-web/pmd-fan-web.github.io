@@ -26,6 +26,7 @@ function setLang(l) {
 // index.html에 고정된 문구 (글자 그대로 바꾼다. 앞뒤 공백은 그대로)
 const STATIC_EN = {
   '미궁 탐험대': 'Labyrinth Explorers', '포켓몬 팬 게임': 'A Pokémon fan game', '시작': 'Start',
+  '미궁 탐험대 EX (베타)': 'Labyrinth Explorers EX (Beta)',
   '비상업적 팬 게임 · 스프라이트: PMD SpriteCollab (CC BY-NC 4.0)': 'Non-commercial fan game · Sprites: PMD SpriteCollab (CC BY-NC 4.0)',
   '🏠 보물마을': '🏠 Treasure Town',
   '🗺 던전': '🗺 Dungeons', '📜 임무': '📜 Missions', '🛒 상점': '🛒 Shop', '🎟 교환': '🎟 Exchange', '📦 창고': '📦 Storage', '🎒 가방': '🎒 Bag',

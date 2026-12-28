@@ -1,0 +1,213 @@
+/* 기능마다의 조각: 등급, 이야기 대화 창, 휴대폰 가로 배치, 동료 목록, 재능 (style.css 에서 나눔). 색과 모양은 parts.css */
+/* 맞아 주는 포켓몬: 초상화 + 원작 대화창 같은 말풍선 */
+.host { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; cursor: pointer; }
+.host .portrait { flex-shrink: 0; border-radius: 8px; box-shadow: 0 0 0 2px rgb(var(--ink) / .3333); }
+.host-bubble { position: relative; flex: 1; display: flex; flex-direction: column; gap: 2px; background: var(--panel); border: 2px solid rgb(var(--ink) / .3765); border-radius: 10px; padding: 7px 12px; line-height: 1.45; }
+.host-bubble::before { content: ''; position: absolute; left: -8px; top: 50%; transform: translateY(-50%); border: 7px solid transparent; border-right-color: rgb(var(--ink) / .3765); border-left: 0; }
+.host-bubble b { color: var(--accent); font-size: 12px; }
+@media (max-width: 800px) {
+  .host { margin: 6px 0 4px; } .host-bubble { padding: 6px 10px; font-size: 13px; }
+}
+
+/* ── 탐험대 등급 (v0.91) ── */
+.rank-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 13px; font-weight: bold; background: rgb(var(--ink) / .0941); border: 1px solid rgb(var(--ink) / .2667); white-space: nowrap; }
+.rank-badge.r1 { background: #8a5a2c55; border-color: #c98b4f; }
+.rank-badge.r2 { background: #9aa4b055; border-color: #d6dde6; }
+.rank-badge.r3 { background: #c9a22c55; border-color: #ffd65a; }
+.rank-badge.r4 { background: #3fb6c955; border-color: #8ef0ff; }
+.rank-badge.r5, .rank-badge.r6 { background: #c9662c55; border-color: #ffb066; }
+.rank-badge.r7, .rank-badge.r8 { background: #ffd65a44; border-color: #ffe9a0; }
+.rank-row .grow > * { margin-right: 4px; }
+.rank-bar { width: 160px; margin: 4px 6px 4px 0; }
+.rank-bar i { background: var(--go); }
+.rank-row .dim { display: block; }
+.star-mission { color: #ffd65a; }
+
+/* ── 이야기 대화 장면 (js/story.js) ── */
+.modal-back.story-back { align-items: flex-end; background: #0006; }
+.modal.story-box { width: min(760px, calc(100vw - 24px)); max-width: none; margin-bottom: 18px; padding: 12px 14px 8px; }
+/* 무대 (js/view/stage.js): 대화 창 위의 띠. 무대가 있는 장면은 뒤의 화면을 가린다 */
+.modal-back.story-back.staged { flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; background: #000e; }
+.story-stage { width: min(760px, calc(100vw - 24px)); aspect-ratio: 5 / 2; min-height: 0; flex: 0 1 auto; max-height: calc(100dvh - 210px); object-fit: contain; image-rendering: pixelated; border-radius: 10px; background: #000; cursor: pointer; }
+.modal-back.staged .modal.story-box { flex: none; }
+.modal.story-box.hold { visibility: hidden; }
+.story-line { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; min-height: 96px; }
+.story-pt:empty { display: none; }
+.story-portrait { width: 80px; height: 80px; border-radius: 8px; image-rendering: pixelated; flex-shrink: 0; }
+.story-txt { flex: 1; position: relative; min-width: 0; }
+.story-name { font-weight: bold; color: var(--accent); margin-bottom: 4px; min-height: 1em; }
+.story-say { font-size: 16px; line-height: 1.6; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.story-box.narration .story-say { font-style: italic; opacity: .9; text-align: center; }
+.story-more { position: absolute; right: 0; bottom: -2px; color: var(--accent); opacity: 0; animation: story-blink 1s infinite; }
+.story-box.typed .story-more { opacity: 1; }
+@keyframes story-blink { 50% { transform: translateY(3px); } }
+#modal-root .modal.story-box .choice-list { display: flex; flex-direction: row; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+#modal-root .modal.story-box .choice { width: auto; flex: 0 0 auto; padding: 4px 12px; font-size: 13px; }
+#modal-root .story-box .choice:first-child { display: none; }   /* '다음'은 Enter·A·탭으로 (버튼은 감춘다) */
+@media (max-width: 800px) {
+  .story-portrait { width: 64px; height: 64px; }
+  .story-say { font-size: 15px; }
+}
+
+/* 운석의 선물: 메가스톤 고르기 */
+.mg-search { width: 100%; }
+.mg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; max-height: 50vh; overflow-y: auto; }
+.mg-item { display: flex; align-items: center; gap: 6px; text-align: left; padding: 6px 8px; }
+.mg-item > span { display: flex; flex-direction: column; min-width: 0; }
+.mg-item[hidden] { display: none; }
+
+/* 메시지 기록 필터 · 설정 창 (v0.92) */
+.log-tabs, .set-tabs { flex-wrap: wrap; }
+.log-q { width: 100%; margin: 6px 0; box-sizing: border-box; }
+.set-body h3 { margin-top: 14px; }
+
+/* 휴대폰 가로 화면 (v0.93, body.phone-land: js/main.js applyPad). 게임 화면을 꽉 채우고 위에 겹친다:
+   왼쪽 위 상태 · 오른쪽 위 미니맵 · 왼쪽 아래 조이스틱 · 오른쪽 아래 ABXY · 가운데 아래 기술 2×2와 그 위 메시지 */
+body.phone-land #dungeon-screen { position: relative; height: 100dvh; }
+body.phone-land #view-wrap { position: absolute; inset: 0; margin: 0; border-radius: 0; }
+body.phone-land #hud { position: absolute; left: 6px; top: 6px; right: auto; z-index: 3; margin: 0; padding: 4px 8px; max-width: 200px; font-size: 11px; line-height: 1.3; gap: 1px;
+  display: flex; flex-direction: column; align-items: flex-start; flex-wrap: nowrap; background: var(--panel); }
+body.phone-land #hud .money, body.phone-land #hud .exp { display: none; }
+body.phone-land #hud .bar { width: 46px; }
+body.phone-land #hud .party .bar.small { width: 30px; }
+body.phone-land #minimap { width: 120px; top: 6px; right: 6px; }
+body.phone-land #face-box { display: none; }
+body.phone-land #view-wrap #log { left: 50%; right: auto; transform: translateX(-50%); width: min(42vw, 380px); bottom: 84px; height: 46px; padding: 3px 8px; font-size: 11px; line-height: 1.35; }
+body.phone-land #bottom { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; height: auto; pointer-events: none; z-index: 3; }
+body.phone-land #controls { display: block; width: auto; }
+body.phone-land #moves { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: min(42vw, 380px); pointer-events: auto; gap: 3px; }
+body.phone-land #moves .mv { min-height: 34px; padding: 3px 6px; font-size: 12px; opacity: .93; }
+body.phone-land #actions { display: none; }
+/* 조작 판의 배경·테두리는 없애고 (#dungeon-screen #vpad 디자인 규칙보다 우선하도록 #dungeon-screen을 붙인다) 조이스틱은 테두리만 */
+body.phone-land #dungeon-screen #vpad { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; background: none; border: none; box-shadow: none; border-radius: 0; pointer-events: none; z-index: 4; }
+body.phone-land #dungeon-screen #vpad .vp-grp, body.phone-land #dungeon-screen #vpad .vp-edit-note { pointer-events: auto; }
+body.phone-land #dungeon-screen .vp-base { background: none; box-shadow: none; border: 2px solid #ffffff40; }
+body.phone-land #dungeon-screen .vp-base::before, body.phone-land #dungeon-screen .vp-base::after { background: #ffffff20; }
+body.phone-land #auto-ind, body.phone-land #wind-ind { left: 50%; transform: translateX(-50%); white-space: nowrap; }
+
+/* 달성 선물 진행 (v0.94, js/main.js giftNote): 이름 · 칸 · 다음까지 · 누적 */
+.gift-box { margin: 4px 0 8px; padding: 6px 10px; border-radius: 8px; background: rgb(var(--ink) / .051); }
+.gift-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 2px 0; }
+.gift-name { min-width: 92px; font-weight: 600; }
+.gift-pips { letter-spacing: 1px; color: #ffd76a; font-size: 12px; }
+.gift-left { font-size: 13px; }
+.gift-total { margin-left: auto; font-size: 12px; }
+
+/* 팀 프리셋 (v0.100) */
+.team-mon { position: relative; display: inline-block; margin-right: 3px; }
+.team-mon.lead .portrait { outline: 2px solid var(--accent); border-radius: 6px; }
+.team-mon i { position: absolute; right: -3px; top: -6px; font-style: normal; font-size: 11px; color: var(--accent); }
+.sig-lv { color: #1b1b1b; background: var(--accent); border-radius: 4px; padding: 0 4px; font-size: 0.9em; }   /* 전용 도구 강화 단계 */
+/* 위험 신호 (v0.100): HP 1/4 이하·배고픔 0 — HUD의 그 칸과 던전 화면 UI 상자(HUD·메시지·얼굴 등)의 테두리가 빨갛게 깜빡인다 */
+@keyframes danger-pulse { 0%, 100% { background: #ff303000; box-shadow: none; } 50% { background: #ff303055; box-shadow: 0 0 0 2px #ff4a4a; } }
+@keyframes danger-border { 0%, 100% { box-shadow: inset 0 0 0 4px #ff3b3b00; } 50% { box-shadow: inset 0 0 0 4px #ff3b3b; } }
+#hud .hpwrap.danger, #hud .belly.danger { border-radius: 6px; padding: 1px 6px; animation: danger-pulse 1s ease-in-out infinite; }
+#dungeon-screen.danger .pmd-box { animation: danger-border 1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { #hud .hpwrap.danger, #hud .belly.danger, #dungeon-screen.danger .pmd-box { animation-duration: 2.4s; } }
+/* 창고 줄 (v0.100): 버튼이 많은 줄(이상한사탕 등)에서도 이름이 글자마다 줄바꿈되지 않게 — 이름 칸은 최소 너비를 두고, 버튼은 줄어들지 않는다 */
+.store-list .row { flex-wrap: wrap; }
+.store-list .row .store-name { min-width: 7em; }
+.store-list .row > .btn { flex-shrink: 0; }
+/* hidden 속성은 늘 숨긴다 (.row 등의 display:flex가 덮어써서 검색해도 줄이 그대로 보이던 문제) */
+[hidden] { display: none !important; }
+
+/* 던전 정보: 지금 층에 나오는 포켓몬 (테마의 .rcard보다 우선) */
+:is(#modal-root, #title-screen) .rcard.here { border: 3px solid #ffe14a; box-shadow: 0 0 10px #ffe14acc; background: rgba(255, 225, 74, 0.16); }
+
+/* 지닌 물건 고르기의 검색 칸: 긴 선택 목록에 눌려 높이가 0이 되어 보이지 않던 문제 (v0.102 보강) */
+.modal-body:has(.held-q) { flex-shrink: 0; }
+
+/* 능력치 칸: 지닌 물건으로 바뀐 값 (v1.02) */
+.stats b.up { color: #8fe08f; }
+/* 자동으로 쓰지 않을 기술 (v1.04 보강) */
+.st-mv { display: flex; align-items: center; gap: 6px; }
+.st-mv.off .grow { opacity: .45; }
+.st-mv .mv-auto { flex: none; padding: 2px 8px; }
+.mv.auto-off { opacity: .6; position: relative; }
+.mv.auto-off::after { content: '자동 OFF'; position: absolute; top: 2px; right: 4px; font-size: 9px; color: #ffb4b4; }
+:root:lang(en) .mv.auto-off::after { content: 'Auto OFF'; }
+/* 이름이 긴 기술(플레어드라이브 등)이 칸을 넓혀 휴대폰 화면 밖으로 밀어내지 않게 (v1.05): 이름은 말줄임 */
+#moves .mv { min-width: 0; }
+@media (max-width: 400px) {   /* 좁은 휴대폰: 글자를 조금 줄여 '플레어드라이브' 같은 긴 이름도 다 보이게 */
+  #moves .mv { gap: 3px; padding: 5px 5px; }
+  #dungeon-screen #moves .mv .n { font-size: 12px; letter-spacing: -0.4px; }
+  #moves .mv .p { font-size: 10px; }
+  #moves .mv .k { font-size: 11px; }
+}
+/* 끝없는 던전 랭킹 (v1.06) */
+.rank-row .rank-n { width: 26px; text-align: center; font-size: 16px; }
+.rank-row .rank-f { text-align: right; white-space: nowrap; }
+.rank-row .rank-f b { font-size: 16px; color: var(--accent); }
+.rank-row.me { box-shadow: inset 0 0 0 2px var(--accent); }
+.rank-row .portrait.xs { margin-right: 2px; vertical-align: middle; }
+.rank-me { margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: rgb(var(--ink) / .0627); }
+.rank-d > summary { list-style: none; cursor: pointer; }
+.rank-d > summary::-webkit-details-marker { display: none; }
+.rank-sum { padding: 4px 10px 8px 40px; font-size: 12px; }
+
+/* explorer: 새 게임 표시 */
+.title-box h1 .ex-mark { margin-left: .25em; color: #7fe0ff; }
+button.link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* 동료 목록 (js/view/monlist.js) */
+.mon-team { gap: 6px; flex-wrap: wrap; }
+.mons-bar { margin: 8px 0; }
+.mons-row[hidden] { display: none; }
+.mons-fav { font: inherit; font-size: 16px; line-height: 1; color: rgb(var(--ink) / .4); background: none; border: 0; padding: 4px 2px; cursor: pointer; }
+.mons-fav.on { color: #ffd34a; }
+
+/* IQ·우정과 스킬 (js/view/skills.js) */
+.sk-box { margin: 8px 0; }
+.sk-line { gap: 8px; }
+.sk-line .bar { flex: 0 1 120px; }
+.sk-line .bar i { background: #ffc24a; }
+.sk-row.off { opacity: .6; }
+.sk-rest > summary { cursor: pointer; padding: 6px 0; }
+
+/* 배틀 기믹: 게이지(상태 창), 버튼, 테라 타입 고르기 */
+#hud .gimmick { white-space: nowrap; } #hud .gimmick .bar i { background: #c58bff; } #hud .gimmick.full b { color: #ffd6ff; } #hud .gimmick.full .bar i { background: #ff8be0; }
+@media (max-width: 800px) {
+  #hud { grid-template-areas: "floor floor stgs" "lvl belly stgs" "hp hp party" "held held party" "effs effs party" "gim gim party"; }
+  #hud .gimmick { grid-area: gim; }
+}
+.tera-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.tera-grid .btn { border-color: var(--tc); box-shadow: inset 0 -3px 0 var(--tc); }
+@media (min-width: 801px) { #actions:has([data-k=gimmick]:not([hidden])) { grid-template-columns: repeat(7, 1fr); } }
+
+/* 재능과 도장 (js/view/talents.js, dojo.js) */
+.tal-box { margin: 8px 0; }
+.tal-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px; margin: 6px 0; text-align: left; }
+.tal { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 5px 8px; border: 1px solid rgb(var(--ink) / .1882); border-radius: 8px; background: var(--up); }
+.tal.empty { border-style: dashed; justify-content: center; }
+.tal.new { border-color: #ffd34a; box-shadow: 0 0 0 1px #ffd34a; }
+.tal.on { background: #1d3a7066; border-style: solid; border-color: #8fb8ff; }
+.tal-grade { display: inline-block; min-width: 20px; text-align: center; border-radius: 5px; padding: 1px 4px; color: #fff; background: #5a6472; }
+.tal-grade.g1 { background: #2e7d4f; } .tal-grade.g2 { background: #7a3fb0; } .tal-grade.g3 { background: #ffd34a; color: #3a2600; }
+.mon-pick { gap: 10px; }
+.mon-pick-face { background: none; border: 2px solid transparent; border-radius: 8px; padding: 1px; cursor: pointer; }
+.mon-pick-face.on { border-color: var(--accent); }
+.dojo-result { text-align: center; font-size: 17px; margin: 8px 0; }
+.dojo-mats { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.dojo-odds { flex-wrap: wrap; gap: 12px; }
+.tal .grow { flex: 1; min-width: 0; }
+.dojo-mats .btn .dim, [data-act=dojo-train] .dim { color: inherit; opacity: .8; }
+
+
+/* 얼루기 카페 (js/view/cafe.js) */
+.cafe-result { margin: 16px 0; line-height: 24px; }
+.cafe-great { color: var(--accent); }
+
+/* 게임 가이드 (js/guide.js, js/view/guide/) */
+.guide-q { width: 100%; }
+.guide-hits { display: flex; flex-direction: column; margin-top: 8px; }
+.guide-hit { font: inherit; color: var(--text); text-align: left; background: none; border: 0; padding: 8px 12px; cursor: pointer; }
+.guide-hit:hover, .guide-hit:focus { background: var(--up2); }
+.guide-hit .tiny { display: block; }
+.modal.searching .choice-list { display: none; }
+.guide-at { font: 12px/16px 'Galmuri11', sans-serif; color: var(--dim); margin-left: 8px; }
+.guide details { margin: 8px 0; } .guide summary { cursor: pointer; color: var(--dim); padding: 8px 0; }
+.guide .rules th { text-align: left; font-weight: normal; color: var(--dim); padding: 6px 8px; }
+.guide .versus td:nth-child(2) { color: var(--dim); } .guide .versus td { width: 34%; white-space: normal; }
+.guide .cells { width: auto; min-width: 60%; } .guide .cells td, .guide .cells th { width: auto; padding-right: 20px; }
+@media (max-width: 800px) { .guide .rules td, .guide .rules th { padding: 6px 4px; } .guide .rules:not(.cells) td:first-child { white-space: normal; min-width: 76px; } .guide .cells td, .guide .cells th { padding-right: 8px; } }
+@media (max-width: 520px) { .guide .versus { table-layout: fixed; } .guide .versus td, .guide .versus th { white-space: normal; overflow-wrap: break-word; } .guide .versus td:first-child { width: auto; } }
