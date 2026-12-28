@@ -57,7 +57,7 @@ const Guide = (() => {
       <tr><td>스피드</td><td>상대보다 빠를수록 명중률이 오르고 상대 공격을 잘 피한다. <b>2배 빠르면 +20%, 절반이면 −20%</b> (최대 ±20%). 마비는 스피드 절반. "반드시 명중" 기술은 영향 없음.</td></tr>
       <tr><td>혼자 탐험 보정</td><td>동료 없이 들어가면 적에게 받는 데미지 ${SOLO_DMG_MUL}배, HP를 뺀 능력치 ${SOLO_STAT_MUL}배. 동료와 함께 들어가면 (모두 쓰러져도) 보정 없음.</td></tr>
       <tr><td>🤝 동료</td><td>영입한 포켓몬을 최대 3마리까지 데리고 갈 수 있다. 자세한 내용은 가이드의 <b>🤝 동료</b> 항목.</td></tr>
-      <tr><td>기술 범위</td><td>앞 1칸 (선공기는 앞 2칸, 베기 기술은 전방 3칸, 찌르기 기술은 직선 2칸 관통) / 원거리(직선 5칸의 첫 적) / 주변 3칸의 모든 적 / 자신.</td></tr>
+      <tr><td>기술 범위</td><td>앞 1칸 (선공기는 앞 2칸. 위력 80 이하의 베기·발톱·꼬리·날개·채찍·돌려차기 기술 일부는 전방 3칸, 찌르기·뿔 기술 일부는 직선 2칸 관통) / 원거리(직선 5칸의 첫 적. 관통 기술은 직선 위의 모든 적) / 주변 3칸의 모든 적 / 자신. 기술마다의 범위는 기술 정보에 나온다.</td></tr>
       <tr><td>반동 기술</td><td>반동 데미지는 원작의 <b>절반</b>. 자폭·대폭발은 기절 대신 HP 1.</td></tr>
       <tr><td>특수 기술</td><td>모으기·반동·난동·첫 공격 전용 등 원작 조건은 던전에 맞게 재해석. 기술 설명의 <b>⚑ 던전 규칙</b> 참고.</td></tr>
       <tr><td>특성</td><td>원작 효과 또는 던전용 효과. 특성 설명의 <b>⚑ 던전 규칙</b> 참고. 발동하면 로그에 [특성 이름]이 표시된다.</td></tr>
@@ -229,7 +229,7 @@ const Guide = (() => {
       <tr><td>Speed</td><td>The faster you are than the foe, the better your accuracy and evasion. <b>+20% at twice as fast, −20% at half</b> (max ±20%). Paralysis halves Speed. Moves that never miss are unaffected.</td></tr>
       <tr><td>Solo bonus</td><td>Exploring without teammates: damage taken ×${SOLO_DMG_MUL}, stats other than HP ×${SOLO_STAT_MUL}. No bonus if you entered with teammates (even if all have fainted).</td></tr>
       <tr><td>🤝 Teammates</td><td>Bring up to 3 recruited Pokémon. See <b>🤝 Teammates</b> in the guide.</td></tr>
-      <tr><td>Move ranges</td><td>Front 1 tile (priority moves: front 2, slashing moves: front 3, thrusting moves: 2 in a line, piercing) / ranged (first foe within 5 tiles in a line) / all foes within 3 tiles around / self.</td></tr>
+      <tr><td>Move ranges</td><td>Front 1 tile (priority moves: front 2; some slash, claw, tail, wing, whip and kick moves of 80 power or less: front 3; some thrust and horn moves: 2 in a line, piercing) / ranged (first foe within 5 tiles in a line; piercing moves hit every foe on the line) / all foes within 3 tiles around / self. Each move's range is shown in its info.</td></tr>
       <tr><td>Recoil moves</td><td>Recoil damage is <b>half</b> of the originals. Self-Destruct and Explosion leave you at 1 HP instead of fainting.</td></tr>
       <tr><td>Special moves</td><td>Charging, recoil, rampage, first-turn-only and other conditions are reworked for dungeons. See <b>⚑ Dungeon rule</b> in move descriptions.</td></tr>
       <tr><td>Abilities</td><td>Original or dungeon effects. See <b>⚑ Dungeon rule</b> in Ability descriptions. When one activates, the log shows [Ability name].</td></tr>

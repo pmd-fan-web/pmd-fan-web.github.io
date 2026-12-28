@@ -161,9 +161,10 @@ const MoveSfx = (() => {
     return name in ACCENT ? ACCENT[name] : null;
   }
   // 연속기: 맞은 횟수만큼 되풀이한다. 여럿이 맞으면 가장 많이 맞은 쪽에 맞춘다
-  function again(list, tgt, times, gap) {
+  // use: MoveFx.begin 의 번호. 주면 그 기술의 소리만
+  function again(list, tgt, times, gap, use) {
     if (!ENABLED) return;
-    for (const f of list.filter(f => f.kind === 'sound' && f.wait && !f.copy && f.of.includes(tgt))) {
+    for (const f of list.filter(f => f.kind === 'sound' && f.wait && !f.copy && f.of.includes(tgt) && (use == null || f.use === use))) {
       const from = f.times || 1; if (from >= times) continue;
       if (from === 1) f.len *= 0.75;   // 다음 대와 뭉치지 않게 짧게
       for (let i = from; i < times; i++) list.push({ ...f, copy: true, src: f, at: f.at + i * gap, pitch: f.pitch * (i % 2 ? 1.07 : 0.96), vol: f.vol * 0.9 });

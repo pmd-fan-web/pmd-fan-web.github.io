@@ -1090,6 +1090,7 @@ const Dungeon = (() => {
     const dur = (clamp(Sprites.animLength(looksOf(user), anim, user.shiny) * 0.75, 200, 460) + (visible ? MoveFx.extra(mid) : 0)) * spd();   // 힘을 모으는 기술은 동작이 조금 길다
     const t0 = schedAction(user, anim, dur);
     const hitAt = t0 + dur * 0.55;
+    user.fxUse = MoveFx.begin();   // 이 사용의 이펙트 번호 (연속기가 이 기술의 이펙트만 되풀이한다)
     if (slot >= 0 && visible) log(L(`${nm(user)}의 ${move.n}!`, `${nm(user)} used ${move.n}!`), t0);
     if (slot >= 0) user.lastUse = { id: mid, turn: D.turn };   // 연속으로 쓸 수 없는 기술 (repeatBlocked)
     const fail = msg => { log(msg || L('그러나 실패했다!', 'But it failed!'), hitAt); user.lastMissed = true; };
@@ -1288,7 +1289,7 @@ const Dungeon = (() => {
       if (total > 0) Sound.play(own, at);
       const hpBefore = tgt.hp;
       const perHit = parts.length > 1 && !R.falseSwipe && !R.comeuppance;
-      if (parts.length > 1) MoveFx.again(D.fx, tgt, parts.length);   // 연속기: 맞은 횟수만큼 타격 이펙트를 되풀이한다
+      if (parts.length > 1) MoveFx.again(D.fx, tgt, parts.length, user.fxUse);   // 연속기: 맞은 횟수만큼 타격 이펙트를 되풀이한다
       if (perHit) parts.forEach((d, i) => { if (i && own === snd) Sound.play('hit', at + i * MoveFx.AGAIN); popup(tgt, String(d), r.eff > 1 ? '#ffb02e' : r.eff < 1 ? '#8ea6c8' : tgt.player ? '#ff8a8a' : '#fff', at + i * MoveFx.AGAIN, r.eff < 1 ? 'small' : undefined); });
       if (total > 0) damage(tgt, total, user, at, r.eff, r.crit, hits > 1, perHit);
       const dealt = Math.max(0, hpBefore - Math.max(0, tgt.hp));   // 실제로 깎인 HP

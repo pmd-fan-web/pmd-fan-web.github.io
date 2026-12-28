@@ -159,7 +159,8 @@ rule([63, 416, 439, 459, 711, 794, 307, 308, 338, 795], { recharge: true, text: 
 const PIERCE_MOVES = [63, 307, 308, 338, 459, 711, 795, 315, 437, 354, 705, 796,
   427, 895, 708, 155, 76, 800, 905];   // 사이코커터·아쿠아커터·섀도본·뼈다귀부메랑, 모으기 빔(솔라빔·메테오빔·일렉트로빔)   // 용성군(434)은 범위기 (아래)
 rule(PIERCE_MOVES, { pierce: true });
-for (const id of PIERCE_MOVES) if (MOVE_RULES[id]) MOVE_RULES[id].text = (MOVE_RULES[id].text ? MOVE_RULES[id].text + ' ' : '') + L(`앞 직선 ${PROJ_RANGE}칸 안의 모든 적에게 맞는다 (관통).`, `Hits all foes within ${PROJ_RANGE} tiles in a straight line (piercing).`);
+// 관통 문장은 기술 설명 끝에 덧붙인다 (moveRuleText). text 에 넣으면 모으기 기술(솔라빔)의 설명을 덮는다
+const PIERCE_TEXT = L(`앞 직선 ${PROJ_RANGE}칸 안의 모든 적에게 맞는다 (관통).`, `Hits all foes within ${PROJ_RANGE} tiles in a straight line (piercing).`);
 // 모으기 기술 (1턴째 준비, 다음 행동 때 발사)
 rule([76, 669], { charge: '빛을 모으고 있다!', sunNoCharge: true });
 rule([311], { weatherBall: true, text: '날씨에 따라 타입이 바뀌고 위력이 100이 된다 (쾌청 불꽃, 비 물, 모래바람 바위, 설경 얼음).' });
@@ -225,6 +226,10 @@ rule([575], { text: '던전에서는 교체 효과 없이 능력만 떨어뜨린
 
 function moveRuleText(mid) {
   const r = MOVE_RULES[mid]; if (!r) return '';
+  const base = moveRuleBase(r);
+  return r.pierce ? (base ? base + ' ' : '') + PIERCE_TEXT : base;
+}
+function moveRuleBase(r) {
   if (r.text) return r.text;
   if (r.charge && LANG === 'en') return `Prepares on turn 1 and fires on the next action.${r.invuln ? " Can't be hit while preparing." : ''}${r.chargeSc ? ' Defense rises while preparing.' : ''}${r.sunNoCharge ? ' Fires at once in harsh sunlight.' : ''} (press any key to fire)`;
   if (r.charge) return `1턴째에 준비하고 다음 행동 때 발사한다.${r.invuln ? ' 준비하는 동안에는 공격을 받지 않는다.' : ''}${r.chargeSc ? ' 준비할 때 방어가 오른다.' : ''}${r.sunNoCharge ? ' 쾌청일 때는 바로 발사한다.' : ''} (아무 키나 누르면 발사)`;

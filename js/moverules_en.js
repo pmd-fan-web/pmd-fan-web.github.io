@@ -88,5 +88,3 @@ const MOVE_RULE_EN = {
 for (const r of Object.values(MOVE_RULES)) for (const k of Object.keys(r)) if (typeof r[k] === 'string' && MOVE_RULE_EN[r[k]]) r[k] = MOVE_RULE_EN[r[k]];
 for (const m of Object.values(DATA.moves)) if (m && MOVE_RULE_EN[m.d]) m.d = MOVE_RULE_EN[m.d];
 for (const s of Object.values(DATA.species)) if (s.cr && MOVE_RULE_EN[s.cr[0]]) s.cr = [MOVE_RULE_EN[s.cr[0]], ...s.cr.slice(1)];
-// 관통 기술: 앞 문장 + 영어 관통 문장 (js/moverules.js PIERCE_MOVES)
-for (const r of Object.values(MOVE_RULES)) { const i = typeof r.text === 'string' ? r.text.indexOf(' Hits all foes') : -1; if (i > 0 && MOVE_RULE_EN[r.text.slice(0, i)]) r.text = MOVE_RULE_EN[r.text.slice(0, i)] + r.text.slice(i); }

@@ -342,8 +342,13 @@ const MoveFx = (() => {
   // 쏘는 연출 (직선 기술): 덩어리가 실제로 닿는 칸까지 날아가거나 줄기가 거기까지 뻗는다. 연출이 있으면 true
   // at: 쓰는 동작이 시작하는 때, dur: 거기서 맞을 때까지. 덩어리는 그동안 날아가고, 줄기는 맞기 조금 전부터 맞은 뒤까지 뻗어 있다
   // heard: 쓰는 쪽이 화면에 보이는가 (안 보이면 소리를 넣지 않는다. js/movesfx.js)
+  // 기술을 한 번 쓸 때마다의 번호. 던전이 기술을 쓰기 시작할 때 begin 으로 받고, 그 뒤 shoot·hit 이 넣는 이펙트에 붙는다 (again 이 그 기술의 것만 되풀이하게)
+  let useNo = 0;
+  const begin = () => ++useNo;
+  const stamp = (list, from) => { for (let i = from; i < list.length; i++) list[i].use = useNo; };
   function shoot(list, mid, user, ex, ey, at, dur, sp, heard = true) {
     const d = ready(mid); if (!d) return false;
+    const n0 = list.length;
     const rot = Math.atan2(ey - user.y, ex - user.x), dist = Math.hypot(ex - user.x, ey - user.y) * TILE;
     if (d.charge) { const m = FX_SHEETS[d.charge.name]; list.push({ kind: 'sheet', name: d.charge.name, tint: d.charge.tint, scale: d.charge.scale, x: user.x, y: user.y, dy: BODY, at, dur: dur * 0.75, ms: m.ms * sp, loop: true, fade: true }); }
     const late = d.charge ? 0.6 : 0, from = Math.max(0.4, late);   // 힘을 모으는 기술은 모은 뒤에 쏜다. from: 줄기가 나오는 때
@@ -354,11 +359,13 @@ const MoveFx = (() => {
       const name = [].concat(d.jet.name).reduce((a, b) => Math.abs(FX_SHEETS[b].w - FX_SHEETS[b].ax - len) < Math.abs(FX_SHEETS[a].w - FX_SHEETS[a].ax - len) ? b : a), m = FX_SHEETS[name];   // 길이가 가장 가까운 그림
       list.push({ kind: 'sheet', name, tint: d.jet.tint, scale: d.jet.scale, sx: len / (m.w - m.ax), x: user.x + Math.cos(rot) * MOUTH, y: user.y + Math.sin(rot) * MOUTH, dy: BODY, at: at + dur * from, dur: dur * (1 - from) + 260 * sp, rot, ms: m.ms * sp, loop: true, fade: true });
     }
+    stamp(list, n0);
     return true;
   }
   // 맞는 연출: 과녁마다 몸·발밑에. 주변 기술은 tiles(범위 안의 칸 [x, y, 거리])마다 가까운 칸부터. 연출이 있으면 true
   function hit(list, mid, user, targets, at, sp, tiles) {
     const d = ready(mid); if (!d) return false;
+    const n0 = list.length;
     const clip = tiles ? [...tiles, [user.x, user.y, 0]] : null;   // 잘라 낼 범위: 닿는 칸들과 쓰는 쪽의 칸
     let tileAt = null;
     if (d.self) list.push(one(d.self, user.x, user.y, FLAT.has(d.self.name) ? 0 : FEET, at, sp, clip ? { clip } : null));
@@ -381,7 +388,8 @@ const MoveFx = (() => {
       if (d.ground) list.push(one(d.ground, t.x, t.y, FEET, at, sp));
     }
     MoveSfx.hit(list, d, targets, { hit: at, hit2: at + HIT2 * sp, tile: tileAt, fall: at - LEAD.x_fall * sp }, sp);
-    if (d.flash) list.push({ kind: 'flash', at, dur: 140 * sp, color: RAMP[d.tint - 1][3] });
+    if (d.flash) list.push({ kind: 'flash', at, dur: 140 * sp, color: (RAMP[d.tint - 1] || RAMP[0])[3] });   // 타입이 없는 기술은 노말의 색
+    stamp(list, n0);
     return true;
   }
   // 변화 기술이 걸린 쪽(자신·같은 편)의 몸에. 연출이 있으면 true
@@ -392,16 +400,18 @@ const MoveFx = (() => {
     return true;
   }
   // 연속기: 그 과녁의 타격을 n번째까지 되풀이한다 (던전이 실제로 몇 번 맞았는지 정한 뒤에 부른다). 번갈아 뒤집고 자리를 조금 옮긴다
+  // use: begin 으로 받은 번호. 주면 그 기술의 이펙트만 되풀이한다 (앞서 쓴 다른 기술의 것이 아직 목록에 남아 있어도). 주지 않으면 전처럼 목록의 것 모두
   const AGAIN = 140;   // 한 대와 다음 대 사이 (ms). 던전의 데미지 숫자 간격과 같다
-  function again(list, tgt, n) {
+  function again(list, tgt, n, use) {
+    const all = list; if (use != null) list = all.filter(f => f.use === use);
     // 한 대 한 대가 따로 보이게 조금 빠르게 돌린다 (다음 대가 나오기 전에 거의 끝난다)
     // 빠른 모드처럼 이미 짧으면 덜 줄인다
     for (const f of list.filter(f => f.hitOf === tgt && !f.copy && !f.quick)) { const k = Math.min(1, Math.max(0.6, AGAIN * 1.5 / f.dur)); f.quick = true; f.ms *= k; f.dur *= k; }
     for (const f of list.filter(f => f.hitOf === tgt && !f.copy)) for (let i = 1; i < n; i++)
-      list.push({ ...f, copy: true, at: f.at + i * AGAIN, x: f.x + (i % 2 ? 0.14 : -0.1), dy: f.dy + (i * 5) % 7 - 3, ...(f.rot == null ? { flip: i % 2 ? !f.flip : f.flip } : null) });
-    MoveSfx.again(list, tgt, n, AGAIN);
+      all.push({ ...f, copy: true, at: f.at + i * AGAIN, x: f.x + (i % 2 ? 0.14 : -0.1), dy: f.dy + (i * 5) % 7 - 3, ...(f.rot == null ? { flip: i % 2 ? !f.flip : f.flip } : null) });
+    MoveSfx.again(all, tgt, n, AGAIN, use);
     // 날아가는 덩어리도 그 횟수만큼 잇달아 쏜다 (한 번만)
-    for (const f of list.filter(f => f.shot && !f.copy && !f.multi)) { f.multi = true; for (let i = 1; i < n; i++) list.push({ ...f, copy: true, at: f.at + i * AGAIN, dy: f.dy + (i % 2 ? 3 : -3) }); }
+    for (const f of list.filter(f => f.shot && !f.copy && !f.multi)) { f.multi = true; for (let i = 1; i < n; i++) all.push({ ...f, copy: true, at: f.at + i * AGAIN, dy: f.dy + (i % 2 ? 3 : -3) }); }
   }
   // 이펙트 하나를 그린다 (k: 진행 0~1)
   function draw(ctx, f, t, k, ox, oy) {
@@ -424,5 +434,5 @@ const MoveFx = (() => {
     ctx.drawImage(image(f.name, f.tint), (i % m.cols) * m.w, ((i / m.cols) | 0) * m.h, m.w, m.h, -m.ax, -m.ay, m.w, m.h);
     ctx.restore();
   }
-  return { plan, preload, ready, extra, shoot, hit, aura, again, AGAIN, draw };
+  return { plan, preload, ready, extra, begin, shoot, hit, aura, again, AGAIN, draw };
 })();
