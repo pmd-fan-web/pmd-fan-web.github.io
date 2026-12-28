@@ -160,6 +160,7 @@
       Dn.drowse(tgt, user, at, true);
     } else if (move.ail) {
       if (Math.random() * 100 < (move.ac || 100)) Dn.inflict(tgt, AILMENT_MAP[move.ail], at, true, user, move.tox);
+      else Dn.log(L(`${Dn.nm(tgt)}에게는 통하지 않았다!`, `It didn't work on ${Dn.nm(tgt)}!`), at);
     }
     hitStats(move, secondary, serene, user, tgt, at);
   }

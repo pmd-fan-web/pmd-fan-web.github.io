@@ -384,8 +384,8 @@ const LEGEND_SIG = [540, 177, 221, 296, 295, 620, 353, 459, 460, 463, 467, 465, 
 for (const id of LEGEND_SIG) if (DATA.moves[id] && DATA.moves[id].c !== 1) DATA.moves[id].r = 'r';
 // 악의파동: 주변(3칸 안)의 모든 적에게 (v0.91)
 if (DATA.moves[399]) DATA.moves[399].r = 'r';
-// 다크홀: 주변 범위 수면은 너무 강해서 최면술처럼 앞의 상대 하나에게만
-if (DATA.moves[464]) DATA.moves[464].r = 'f';
+// 다크홀: 주변(3칸 안)의 모든 적에게 닿는 대신, 맞아도 절반만 잠든다
+if (DATA.moves[464]) DATA.moves[464].ac = 50;
 // 수평베기 (v0.102 보강): 앞과 앞 양옆 대각선 3칸
 rule([2001], { wide: true, text: '앞 칸과 그 양옆 대각선 칸(3칸)의 상대를 모두 공격한다. 무속성이라 상성·자속 보정이 없다.' });
 rule([2002], { text: '주변(3칸 안)의 모든 상대를 공격한다. 무속성이라 상성·자속 보정이 없다.' });

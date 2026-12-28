@@ -1362,6 +1362,7 @@ const Dungeon = (() => {
       else { tgt.yawnT = 2; log(L(`${jo(nm(tgt), '은')} 졸음이 쏟아지기 시작했다...`, `${nm(tgt)} grew drowsy...`), at); }
     } else if (move.ail) {
       if (Math.random() * 100 < (move.ac || 100)) inflict(tgt, AILMENT_MAP[move.ail], at, true, user);
+      else log(L(`${nm(tgt)}에게는 통하지 않았다!`, `It didn't work on ${nm(tgt)}!`), at);
     }
     if (move.sc && secondary && Math.random() * 100 < move.scc * serene) {
       // 자신의 능력 변화는 한 번 쓸 때 한 번만 (주변 기술로 여럿을 맞혀도 겹치지 않게)

@@ -40,6 +40,7 @@ EX.data.balance = {
   sureHit: 100,                 // 기술 명중이 이보다 크면 반드시 맞는다
   sureAcc: 125,                 // 원작 표가 필중 기술에 적은 값
   randomHits: [2, 5],
+  ailFix: { 464: 50 },          // 원작 표와 다르게 두는 상태이상 확률 %: 다크홀 (주변을 모두 재워서. 원작 100)
 
   // 기술이 아닌 기본 공격 (원작 표의 REGULAR_ATTACK): 타입 없음, 물리, 급소 없음
   basicAttack: { power: 1, acc: [125, 93], pp: 0, crit: 0, hits: [1, 1], type: 0, cat: 2 },

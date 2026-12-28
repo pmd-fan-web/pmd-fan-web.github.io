@@ -13,7 +13,7 @@ EX.data.ailMoves = {
   142: [{ kind: 'slp', chance: 100 }],   // 악마의키스
   147: [{ kind: 'slp', chance: 100 }],   // 버섯포자
   320: [{ kind: 'slp', chance: 100 }],   // 풀피리
-  464: [{ kind: 'slp', chance: 100 }],   // 다크홀
+  464: [{ kind: 'slp', chance: 100 }],   // 다크홀 (게임에서는 balance.js 의 ailFix 가 덮는다)
   48: [{ kind: 'cnf', chance: 100 }],   // 초음파
   109: [{ kind: 'cnf', chance: 100 }],   // 이상한빛
   186: [{ kind: 'cnf', chance: 100 }],   // 천사의키스

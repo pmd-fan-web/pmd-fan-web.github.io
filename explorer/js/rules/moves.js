@@ -38,7 +38,7 @@ EX.rules.moves = {
   // 거는 상태이상 [{ kind 또는 any, chance(%) }]. 공격 기술은 데미지를 준 뒤 한 대마다 굴린다
   ailments(id) {
     const own = EX.data.ailMoves[id], d = this.mainline(id);
-    if (own) return own.map(a => ({ ...a }));
+    if (own) return own.map(a => ({ ...a, chance: EX.data.balance.ailFix[id] || a.chance }));
     const C = EX.data.balance.convert.ailChance, out = [];
     const rate = v => (d.c === 1 ? 100 : Math.round(EX.rules.curve(C.map(r => r[0]), C.map(r => r[1]), v)));
     if (d.ail) out.push({ kind: this.AIL[d.ail], chance: rate(d.ac) });
