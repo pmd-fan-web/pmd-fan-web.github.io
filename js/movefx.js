@@ -43,6 +43,7 @@ const MoveFx = (() => {
   // 위력 단계별 기본 (1: 60 미만 · 2: 100 미만 · 3: 100 이상)
   const HIT = [null, ['h_pop1'], ['h_pop2'], ['h_pop3']];   // 날아온 기운이 터진다
   const TIER3 = { flash: 1 };
+  const FLASH_PER_TURN = 1;   // 화면 전체 번쩍임은 한 턴에 이만큼까지 (던전이 begin 에 턴 번호를 줄 때)
   // 주변 기술이 칸마다 일으키는 것 (타입별. 없으면 퍼지는 고리). 던전 시점으로 직접 만든 한 칸짜리 그림들
   const QUAKE = [['quake1', 'quake2', 'quake3', 'quake4', 'quake5'], 1, 'raw'];   // 갈라지고 들썩이는 바닥
   const TILE_FX = { [T.GROUND]: QUAKE, [T.ROCK]: QUAKE, [T.WATER]: ['t_water'], [T.ICE]: ['t_ice'], [T.ELEC]: ['t_volt'], [T.FIRE]: ['t_fire'], [T.GRASS]: ['t_leaf'], [T.FLYING]: ['t_gust'], [T.POISON]: ['t_goo'] };
@@ -343,8 +344,15 @@ const MoveFx = (() => {
   // at: 쓰는 동작이 시작하는 때, dur: 거기서 맞을 때까지. 덩어리는 그동안 날아가고, 줄기는 맞기 조금 전부터 맞은 뒤까지 뻗어 있다
   // heard: 쓰는 쪽이 화면에 보이는가 (안 보이면 소리를 넣지 않는다. js/movesfx.js)
   // 기술을 한 번 쓸 때마다의 번호. 던전이 기술을 쓰기 시작할 때 begin 으로 받고, 그 뒤 shoot·hit 이 넣는 이펙트에 붙는다 (again 이 그 기술의 것만 되풀이하게)
-  let useNo = 0;
-  const begin = () => ++useNo;
+  // turn: 던전의 턴 번호. 주면 번쩍임을 한 턴에 FLASH_PER_TURN 번까지로 묶는다 (주지 않으면 전처럼 쓸 때마다)
+  let useNo = 0, turnNo, flashed = { list: null, turn: null, n: 0 };
+  const begin = turn => { turnNo = turn; return ++useNo; };
+  function mayFlash(list) {
+    if (turnNo == null) return true;
+    if (flashed.list !== list || flashed.turn !== turnNo) flashed = { list, turn: turnNo, n: 0 };
+    if (flashed.n >= FLASH_PER_TURN) return false;
+    flashed.n++; return true;
+  }
   const stamp = (list, from) => { for (let i = from; i < list.length; i++) list[i].use = useNo; };
   function shoot(list, mid, user, ex, ey, at, dur, sp, heard = true) {
     const d = ready(mid); if (!d) return false;
@@ -377,7 +385,7 @@ const MoveFx = (() => {
       tileAt = Math.min(tileAt ?? Infinity, list[list.length - 1].at);
     }
     for (const t of targets) {
-      const flip = t.x < user.x, rot = Math.atan2(t.y - user.y, t.x - user.x);
+      const flip = t.x < user.x, rot = Math.atan2(t.y - user.y, t.x - user.x), t0 = list.length;
       if (d.tileLine) {   // 쓰는 쪽에서 과녁까지 칸마다 차례로
         const n = Math.max(Math.abs(t.x - user.x), Math.abs(t.y - user.y));
         for (let i = 1; i < n; i++) list.push(one(d.tileLine, user.x + (t.x - user.x) * i / n, user.y + (t.y - user.y) * i / n, FEET, at - (n - i) * 60 * sp, sp));
@@ -386,9 +394,10 @@ const MoveFx = (() => {
       if (d.back) for (let i = 0; i < 3; i++) list.push({ kind: 'sheet', name: d.back.name, tint: d.back.tint, scale: d.back.scale, x: t.x, y: t.y, x1: user.x, y1: user.y, dy: BODY + (i - 1) * 4, at: at + (80 + i * 80) * sp, dur: 260 * sp, rot: rot + Math.PI, ms: FX_SHEETS[d.back.name].ms * sp, loop: true });
       if (d.hit2) list.push(one(d.hit2, t.x, t.y, BODY, at + HIT2 * sp, sp, { flip: !flip }));
       if (d.ground) list.push(one(d.ground, t.x, t.y, FEET, at, sp));
+      for (let i = t0; i < list.length; i++) list[i].tgt = t;   // 이 과녁의 그림 (빗나가면 miss 가 거둔다)
     }
     MoveSfx.hit(list, d, targets, { hit: at, hit2: at + HIT2 * sp, tile: tileAt, fall: at - LEAD.x_fall * sp }, sp);
-    if (d.flash) list.push({ kind: 'flash', at, dur: 140 * sp, color: (RAMP[d.tint - 1] || RAMP[0])[3] });   // 타입이 없는 기술은 노말의 색
+    if (d.flash && targets.length && mayFlash(list)) list.push({ kind: 'flash', at, dur: 140 * sp, color: (RAMP[d.tint - 1] || RAMP[0])[3] });   // 타입이 없는 기술은 노말의 색
     stamp(list, n0);
     return true;
   }
@@ -398,6 +407,13 @@ const MoveFx = (() => {
     list.push(one(d.aura, c.x, c.y, FEET, at, sp));
     if (heard) MoveSfx.aura(list, d, c, at, sp);
     return true;
+  }
+  // 빗나감·방어·면역: 그 과녁의 타격 그림과 발밑 그림을 거둔다 (던전이 맞히기를 굴린 뒤에 부른다). 날아가는 덩어리와 범위 칸의 그림은 남는다
+  // use: begin 으로 받은 번호 (주지 않으면 그 과녁의 것 모두). 그 기술이 아무에게도 맞지 않았으면 번쩍임도 거둔다
+  function miss(list, tgt, use) {
+    const mine = f => use == null || f.use === use;
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].tgt === tgt && mine(list[i])) list.splice(i, 1);
+    if (use != null && !list.some(f => f.tgt && f.use === use)) for (let i = list.length - 1; i >= 0; i--) if (list[i].kind === 'flash' && list[i].use === use) { list.splice(i, 1); if (flashed.list === list && flashed.n > 0) flashed.n--; }
   }
   // 연속기: 그 과녁의 타격을 n번째까지 되풀이한다 (던전이 실제로 몇 번 맞았는지 정한 뒤에 부른다). 번갈아 뒤집고 자리를 조금 옮긴다
   // use: begin 으로 받은 번호. 주면 그 기술의 이펙트만 되풀이한다 (앞서 쓴 다른 기술의 것이 아직 목록에 남아 있어도). 주지 않으면 전처럼 목록의 것 모두
@@ -434,5 +450,5 @@ const MoveFx = (() => {
     ctx.drawImage(image(f.name, f.tint), (i % m.cols) * m.w, ((i / m.cols) | 0) * m.h, m.w, m.h, -m.ax, -m.ay, m.w, m.h);
     ctx.restore();
   }
-  return { plan, preload, ready, extra, begin, shoot, hit, aura, again, AGAIN, draw };
+  return { plan, preload, ready, extra, begin, shoot, hit, miss, aura, again, AGAIN, draw };
 })();

@@ -1044,6 +1044,20 @@ const Dungeon = (() => {
     const last = targets[targets.length - 1];
     return { targets, x: last?.x ?? x, y: last?.y ?? y };
   }
+  // 찌르기(rule.line): 앞 직선 n칸의 모든 적 (같은 편은 지나간다). 근접 기술이라 벽에서 멈추고, 대각선으로는 벽 모서리 너머를 치지 못한다 (칸마다 diagOK)
+  // 실제 타격과 플레이어·동료·적·자동 전투의 대상 고르기가 모두 이 함수를 쓴다
+  function lineTargets(user, dir, n) {
+    const [dx, dy] = DIRS[dir], targets = [];
+    let x = user.x, y = user.y;
+    for (let i = 0; i < n; i++) {
+      if (!diagOK(x, y, dx, dy)) break;
+      x += dx; y += dy;
+      if (!openAt(x, y)) break;
+      const t = creatureAt(x, y);
+      if (t && hostileTo(user, t)) targets.push(t);
+    }
+    return targets;
+  }
   const hurtSinceAction = user => (user.lastHurtSeq || 0) > (user.lastActSeq || 0);
   function targetBlocked(t, R, struck) {
     return (R.first && struck) || (R.needSleepTarget && t.status !== 'slp') ||
@@ -1090,7 +1104,7 @@ const Dungeon = (() => {
     const dur = (clamp(Sprites.animLength(looksOf(user), anim, user.shiny) * 0.75, 200, 460) + (visible ? MoveFx.extra(mid) : 0)) * spd();   // 힘을 모으는 기술은 동작이 조금 길다
     const t0 = schedAction(user, anim, dur);
     const hitAt = t0 + dur * 0.55;
-    user.fxUse = MoveFx.begin();   // 이 사용의 이펙트 번호 (연속기가 이 기술의 이펙트만 되풀이한다)
+    user.fxUse = MoveFx.begin(D.turn);   // 이 사용의 이펙트 번호 (연속기가 이 기술의 이펙트만 되풀이한다)
     if (slot >= 0 && visible) log(L(`${nm(user)}의 ${move.n}!`, `${nm(user)} used ${move.n}!`), t0);
     if (slot >= 0) user.lastUse = { id: mid, turn: D.turn };   // 연속으로 쓸 수 없는 기술 (repeatBlocked)
     const fail = msg => { log(msg || L('그러나 실패했다!', 'But it failed!'), hitAt); user.lastMissed = true; };
@@ -1109,7 +1123,7 @@ const Dungeon = (() => {
     if (move.r === 'f' && R.wide) {   // 수평베기: 앞과 앞 양옆 대각선
       targets = wideTargets(user, dir);
     } else if (move.r === 'f' && R.line) {   // 찌르기: 앞 직선 R.line칸의 모든 적 (관통)
-      targets = projectilePath(user, dir, true, R.line).targets;
+      targets = lineTargets(user, dir, R.line);
     } else if (move.r === 'f') {
       const t = creatureAt(user.x + dx, user.y + dy);
       if (t && hostileTo(user, t) && (diagOK(user.x, user.y, dx, dy) || R.reach >= 2)) targets = [t];   // 선공기: 원작처럼 벽 모서리 너머 바로 옆 대각선도 맞는다 (v0.102 보강)
@@ -1147,7 +1161,7 @@ const Dungeon = (() => {
       user.lastMissed = true; afterUse(); return;
     }
     if (R.delay) {
-      for (const t of targets) { D.delayed.push({ at: D.turn + R.delay, user, t, move }); MoveSfx.struck(D.fx, t, 'hit', hitAt); }
+      for (const t of targets) { D.delayed.push({ at: D.turn + R.delay, user, t, move }); MoveSfx.struck(D.fx, t, 'hit', hitAt); MoveFx.miss(D.fx, t, user.fxUse); }   // 타격 그림은 실제로 떨어질 때 (endTurn)
       log(L(`${jo(nm(user), '은')} 미래로 공격을 보냈다!`, `${nm(user)} foresaw an attack!`), hitAt);
       if (mastery) addMastery(user, user.moves[slot]);
       afterUse(); return;
@@ -1159,10 +1173,11 @@ const Dungeon = (() => {
       const struck = user.struck && user.struck.has(t.id);
       if (targetBlocked(t, R, struck)) {
         fail(R.first && struck ? L(`${nm(t)}에게는 통하지 않았다! (첫 공격이 아니다)`, `It didn't work on ${nm(t)}! (Not the first attack)`) : undefined);
+        MoveFx.miss(D.fx, t, user.fxUse);
         continue;
       }
       const p = powerFor(user, t, move, R, ctx, struck);
-      resolveHit(user, t, p === move.p ? move : { ...move, p }, hitAt, R);
+      hitOrClear(user, t, p === move.p ? move : { ...move, p }, hitAt, R);
       (user.struck = user.struck || new Set()).add(t.id);
     }
     if (R.pivot && user.landed && user.hp > 0) pivotSwap(user, hitAt + 150);
@@ -1235,6 +1250,14 @@ const Dungeon = (() => {
 
   const abLog = (c, text, at) => { if (c.player || seen(c)) log(`[${abilityName(c.ability)}] ${text}`, at); };
 
+  // 맞히기를 굴리고, 맞지 않았으면(빗나감·방어·면역) 그 과녁에 미리 넣어 둔 타격 그림을 거둔다. 맞았으면 true
+  function hitOrClear(user, tgt, move, at, R) {
+    const was = user.landed; user.landed = false;
+    resolveHit(user, tgt, move, at, R);
+    const ok = user.landed; if (!ok) MoveFx.miss(D.fx, tgt, user.fxUse);
+    user.landed = was || ok;
+    return ok;
+  }
   function resolveHit(user, tgt, move, at, R = {}) {
     if (tgt.hp <= 0) return;
     if (tgt.protecting && tgt !== user) { log(L(`${jo(nm(tgt), '은')} 공격으로부터 몸을 지켰다!`, `${nm(tgt)} protected itself!`), at); popup(tgt, L('방어', 'Protect'), '#9fd8ff', at); user.lastMissed = true; return; }
@@ -1949,7 +1972,7 @@ const Dungeon = (() => {
     const from = origin === e ? e : { x: origin.x, y: origin.y, ally: e.ally };
     let reaches;
     if (move.r === 'f') {
-      reaches = rule.line ? (!dx || !dy || Math.abs(dx) === Math.abs(dy)) && projectilePath(from, dirIndex(dx, dy), true, rule.line).targets.includes(foe)
+      reaches = rule.line ? (!dx || !dy || Math.abs(dx) === Math.abs(dy)) && lineTargets(from, dirIndex(dx, dy), rule.line).includes(foe)
         : rule.reach >= 2 ? reachHit(from, foe)
         : dist === 1 && diagOK(from.x, from.y, Math.sign(dx), Math.sign(dy));
     } else if (move.r === 'p') {
@@ -1969,7 +1992,7 @@ const Dungeon = (() => {
     const hits = move.r === 'r' ? areaTargets(e)
       : move.r === 'p' && rule?.pierce ? projectilePath(e, dir, true).targets
       : move.r === 'f' && rule?.wide ? wideTargets(e, dir)
-      : move.r === 'f' && rule?.line ? projectilePath(e, dir, true, rule.line).targets : [];
+      : move.r === 'f' && rule?.line ? lineTargets(e, dir, rule.line) : [];
     const visibleOnly = tacticOf(e) === 'follow';   // 따라와: 안 보이는 적은 세지 않는다 (맞을 수는 있다)
     for (const foe of hits) {
       if (foe !== target && (!visibleOnly || seen(foe))) score += allyHitScore(e, e, foe, move, id);
@@ -2394,7 +2417,7 @@ const Dungeon = (() => {
       const proj = usable.filter(o => o.m.c !== 1 && (o.m.r === 'p' || (o.m.r === 'f' && ((MOVE_RULES[o.id] || {}).reach >= dist || (MOVE_RULES[o.id] || {}).line >= dist))));
       const pc = smartFoes() ? best(proj) : pick(proj);
       const rate = smartFoes() ? 0.8 : 0.45;
-      if (pc && Math.random() < rate * nerve && (lineClear(e, dirIndex(dx, dy), dist) || MOVE_RULES[pc.id]?.pierce || MOVE_RULES[pc.id]?.line)) { useMove(e, pc.i, dirIndex(dx, dy)); return; }
+      if (pc && Math.random() < rate * nerve && (MOVE_RULES[pc.id]?.line ? lineTargets(e, dirIndex(dx, dy), MOVE_RULES[pc.id].line).includes(p) : lineClear(e, dirIndex(dx, dy), dist) || MOVE_RULES[pc.id]?.pierce)) { useMove(e, pc.i, dirIndex(dx, dy)); return; }
     }
     if (!e.ally && sees && !e.moveOnly && dist <= 3) {
       const area = usable.filter(o => o.m.r === 'r' && o.m.c !== 1);
@@ -2527,7 +2550,7 @@ const Dungeon = (() => {
       const adj = vis.find(e => Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y)) === 1 && (diagOK(p.x, p.y, Math.sign(e.x - p.x), Math.sign(e.y - p.y)) || MOVE_RULES[mid]?.reach >= 2));
       if (adj) p.dir = dirIndex(adj.x - p.x, adj.y - p.y);
       else if (MOVE_RULES[mid]?.line) {   // 찌르기: 직선으로 닿는 적
-        const far = vis.find(e => { const dx = e.x - p.x, dy = e.y - p.y; return (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) && projectilePath(p, dirIndex(dx, dy), true, MOVE_RULES[mid].line).targets.includes(e); });
+        const far = vis.find(e => { const dx = e.x - p.x, dy = e.y - p.y; return (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) && lineTargets(p, dirIndex(dx, dy), MOVE_RULES[mid].line).includes(e); });
         if (far) p.dir = dirIndex(far.x - p.x, far.y - p.y);
       } else if (MOVE_RULES[mid]?.reach >= 2) {   // 선공기: 직선 2칸의 적 (사이 칸이 비어 있을 때)
         const far = vis.find(e => { const dx = e.x - p.x, dy = e.y - p.y; return Math.max(Math.abs(dx), Math.abs(dy)) === 2 && (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) && lineClear(p, dirIndex(dx, dy), 2); });
@@ -3001,7 +3024,9 @@ const Dungeon = (() => {
         const at = Math.max(T.cursor, T.moveEnd);
         log(L(`${dl.move.n}의 공격이 ${nm(dl.t)}에게 떨어졌다!`, `${nm(dl.t)} took the ${dl.move.n} attack!`), at);
         D.fx.push({ kind: 'ring', x: dl.t.x, y: dl.t.y, at, dur: 400 * spd(), color: '#f95587' });
-        resolveHit(dl.user, dl.t, { ...dl.move, a: 0 }, at);
+        dl.user.fxUse = MoveFx.begin(D.turn);
+        if (dl.t.player || seen(dl.t)) MoveFx.hit(D.fx, dl.move.id, dl.user, [dl.t], at, spd());   // 타격 그림은 쓸 때가 아니라 떨어질 때
+        hitOrClear(dl.user, dl.t, { ...dl.move, a: 0 }, at);
         T.cursor = at + 250;
       }
     }
@@ -3718,7 +3743,7 @@ const Dungeon = (() => {
         if (!inLine) return;
         targets = projectilePath(p, dir, R?.pierce).targets;
       } else {
-        if (R?.line) { if (!inLine) return; targets = projectilePath(p, dir, true, R.line).targets; }
+        if (R?.line) { if (!inLine) return; targets = lineTargets(p, dir, R.line); }
         else if (!melee && !(R?.reach >= 2 && reachHit(p, tgt))) return;
         else targets = R?.wide ? wideTargets(p, dir) : [tgt];
       }
