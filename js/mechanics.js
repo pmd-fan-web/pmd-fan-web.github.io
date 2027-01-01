@@ -293,6 +293,15 @@ function hitAccuracy(att, def, move, A, Dd) {
   return acc;
 }
 
+// 미리 볼 때는 급소 확률을 돌려준다. 실제 전투에서는 급소 단계로 확정이어도 기존처럼 난수를 뽑는다.
+function criticalHit(att, def, move, A, Dd, preview = false) {
+  if (Dd.noCrit) return preview ? 0 : false;
+  if (A.merciless && def.status === 'psn') return preview ? 1 : true;
+  const stage = (move.cr || 0) + (A.critStage || 0) + (heldOf(att).critStage || 0) + (att.critBoost || 0);
+  const chance = [1 / 16, 1 / 8, 1 / 2, 1][clamp(stage, 0, 3)];
+  return preview ? chance : Math.random() < chance;
+}
+
 // 실제 피해 계산 (명중 판정 포함)
 function calcHit(att, def, move) {
   const A = abilityOf(att), Dd = defAbility(att, def);
@@ -306,8 +315,7 @@ function calcHit(att, def, move) {
   if (Dd.immuneFlag && hasFlag(move, Dd.immuneFlag)) eff = 0;
   if (Dd.wonderGuard && eff <= 1 && !(move.basic && Math.random() < WONDER_GUARD_BASIC)) eff = 0;
   if (eff === 0) return { hit: true, dmg: 0, eff: 0 };
-  const critStage = (move.cr || 0) + (A.critStage || 0) + (heldOf(att).critStage || 0) + (att.critBoost || 0);
-  const crit = !Dd.noCrit && (A.merciless && def.status === 'psn' || Math.random() < [1 / 16, 1 / 8, 1 / 2, 1][clamp(critStage, 0, 3)]);
+  const crit = criticalHit(att, def, move, A, Dd);
   const dmg = hitDamage(att, def, move, mt, eff, crit, MIN_DMG_ROLL + Math.random() * 0.15);
   return { hit: true, dmg: Math.max(1, Math.floor(dmg)), eff, crit };
 }
@@ -346,17 +354,122 @@ function hitDamage(att, def, move, mt, eff, crit, roll) {
   return dmg;
 }
 
+// 실제 공격은 행동 직전의 기록을 보관하고, 점수를 매길 때는 기록을 바꾸지 않고 읽는다.
+const hurtSinceAction = user => (user.lastHurtSeq || 0) > (user.lastActSeq || 0);
+function attackHistory(user) {
+  return { hurtSince: hurtSinceAction(user), prevAct: user.lastActSeq || 0, lastMissed: !!user.lastMissed };
+}
+
+function powerFor(user, t, move, R, ctx, struck) {
+  let p = move.p;
+  switch (R.pow) {
+    case 'guts': if (['psn', 'par', 'brn'].includes(user.status)) p *= 2; break;
+    case 'venom': if (t.status === 'psn') p *= 2; break;
+    case 'brine': if (t.hp * 2 <= t.maxhp) p *= 2; break;
+    case 'eruption': p = Math.max(1, Math.floor(p * user.hp / user.maxhp)); break;
+    case 'stored': p = 20 + 20 * Object.values(user.stages).reduce((s, v) => s + Math.max(0, v), 0); break;
+    case 'revenge':
+    case 'payback': if (ctx.hurtSince) p *= 2; break;
+    case 'assurance': if ((t.lastHurtSeq || 0) > ctx.prevAct) p *= 2; break;
+    case 'firstStrike': if (!struck) p *= 2; break;
+    case 'stomp': if (ctx.lastMissed) p *= 2; break;
+    case 'hex': if (t.status) p *= 2; break;
+    case 'crush': p = Math.max(1, Math.floor(120 * t.hp / t.maxhp)); break;
+  }
+  if (R.chain && user.chain && user.chain.mid === move.id) {
+    const n = Math.min(user.chain.n, R.chain);
+    p = R.chainAdd ? p + 40 * n : p * Math.pow(2, n);
+  }
+  return p;
+}
+
 function needsCharge(user, R) {
   return R.charge && !(R.sunNoCharge && (weatherNow() === 'sun' || abilityOf(user).megaSol)) && !(R.rainNoCharge && weatherNow() === 'rain');
 }
 
+// 찍찍베기: (i + 1)번째까지 맞을 확률은 0.9^i. 속임수주사위로 보장된 횟수까지는 항상 센다.
+function meanHits(min, max, popBomb) {
+  if (!popBomb) return (min + max) / 2;
+  let hits = min;
+  for (let i = min; i < max; i++) hits += 0.9 ** i;
+  return hits;
+}
+
+// 최대 HP에 비례하는 데미지 (독·화상·탈 등): 보스는 HP가 많아서 절반만
+const BOSS_PCT_MUL = 0.5;
+const pctDmg = (c, frac) => Math.max(1, Math.floor(c.maxhp * frac * (c.boss ? BOSS_PCT_MUL : 1)));
+
+function intactIceFace(def) {
+  return def.sp === 875 && !def.noice && (def.baseAbility ?? def.ability) === 248;
+}
+// 명중·면역 판정을 통과한 첫 타격만 대신 받는 특성. 틀깨기는 탈과 아이스페이스 모두 무시한다.
+function firstHitShield(def, move, A, Dd) {
+  if (Dd.disguise && !def.disguiseBroken) return 'disguise';
+  if (move.c === 2 && intactIceFace(def) && !A.moldBreaker) return 'ice';
+  return null;
+}
+
+// 명중한 뒤 피해 난수(0.85 이상 1 미만)와 급소로 남은 HP를 깎을 확률.
+function koOnHit(hp, critChance, peak, minHits, maxHits, popBomb, endure, firstDamage) {
+  // 탈의 고정 피해 또는 아이스페이스의 0을 먼저 반영한다. 연속기의 횟수 확률은 원래 순서 그대로.
+  if (firstDamage != null) {
+    hp -= firstDamage;
+    if (hp <= 0) return 1;
+    if (maxHits === 1) return 0;
+  }
+  const reaches = (high, need) => need <= 1 ? 1 : clamp((1 - need / high) / (1 - MIN_DMG_ROLL), 0, 1);
+  if (maxHits === 1) {
+    if (endure) return 0;
+    return (critChance < 1 ? (1 - critChance) * reaches(peak(1, false), hp) : 0)
+      + (critChance > 0 ? critChance * reaches(peak(1, true), hp) : 0);
+  }
+  // 연속기는 한 대씩 내림한 피해의 분포를 합친다. 쓰러진 경우는 hp에 모은다.
+  let totals = new Map([[0, 1]]), chance = 0;
+  for (let i = firstDamage == null ? 1 : 2; i <= maxHits; i++) {
+    const next = new Map();
+    for (const crit of [false, true]) {
+      const weight = crit ? critChance : 1 - critChance;
+      if (!weight) continue;
+      const high = peak(i, crit);
+      const start = Math.min(hp, Math.max(1, Math.floor(high * MIN_DMG_ROLL)));
+      for (let d = start; d <= Math.min(hp, Math.max(1, Math.ceil(high) - 1)); d++) {
+        const prob = weight * (reaches(high, d) - (d === hp ? 0 : reaches(high, d + 1)));
+        for (const [sum, p] of totals) {
+          const total = Math.min(hp, sum + d);
+          next.set(total, (next.get(total) || 0) + p * prob);
+        }
+      }
+    }
+    totals = next;
+    if (i < minHits || (i === 1 && endure)) continue;
+    // 일반 연속기는 균등 분포, 찍찍베기는 90%씩 계속한다. 속임수주사위는 최소 횟수를 올린다.
+    const countChance = popBomb
+      ? (i === minHits ? 1 : 0.9 ** (i - 1)) - (i === maxHits ? 0 : 0.9 ** i)
+      : 1 / (maxHits - minHits + 1);
+    chance += countChance * (totals.get(hp) || 0);
+  }
+  return chance;
+}
+
 // 자동 전투·동료·똑똑한 적 AI용 예상 점수 (실제 계산의 상성·면역·방어 특성·날씨를 반영. 효과가 없으면 0)
-// 남은 HP를 넘는 피해는 세지 않는다: 맞으면 반드시 쓰러뜨리는 기술끼리는 명중률만 다르고 점수가 같다 (동점 처리는 부르는 쪽에서 남은 PP로)
+// 남은 HP를 넘는 피해는 세지 않는다. checks에는 유효한 대상별로 이번 턴의 효과와 동점일 때 쓸 기절 확률 계산을 모은다.
 // capped = false: 남은 HP와 상관없이 기술의 세기만 비교할 때
-function moveScore(att, def, move, capped = true) {
+function moveScore(att, def, move, capped = true, checks) {
   if (!move || move.c === 1) return 0;
+  if (att.sp === 681 && !att.blade) att = previewForm(att, { blade: true });   // 배틀스위치: 일반 공격·접근 판단도 블레이드폼 기준
+  const R = MOVE_RULES[move.id] || {};
+  // 미래예지나 모으기 첫 턴은 지금의 방어 상태로 적중 여부를 알 수 없다.
+  const charge = capped && !att.charging && needsCharge(att, R);
+  const immediate = capped && !R.delay && !charge;
+  if (immediate && (def.protecting || def.charging?.invuln || (PRIORITY_MOVES.includes(move.id) && terrainOn(def, 'psychic')))) return 0;
+  // 접근 판단에는 기존대로 어시스트파워·기어오르기와 눈사태·리벤지만 보정한다.
+  if (R.pow === 'stored' || R.pow === 'revenge' || (immediate && (R.pow || R.chain))) {
+    const p = powerFor(att, def, move, R, attackHistory(att), att.struck?.has(def.id));
+    if (p !== move.p) move = { ...move, p };
+  }
   const Ab = abilityOf(att), Dd = defAbility(att, def), mt = moveType(att, move);
-  const hits = move.hits ? (Ab.skillLink ? move.hits[1] : (move.hits[0] + move.hits[1]) / 2) : 1;
+  const maxHits = move.hits?.[1] ?? 1;
+  let minHits = Ab.skillLink ? maxHits : move.hits?.[0] ?? 1;
   let eff = moveEff(att, def, move, mt, Ab);
   if (WX_BLOCK[weatherRaw()] === mt) return 0;   // 아주 강한 햇살의 물 기술, 강한 비의 불꽃 기술은 실패한다
   if (weatherRaw() === 'wind' && mt && def.types.includes(3) && typeEff(mt, [3]) > 1) eff /= TYPE_MUL[2];
@@ -366,15 +479,63 @@ function moveScore(att, def, move, capped = true) {
   if (!eff || !guard) return 0;
   if (capped) {
     const chance = Math.min(100, hitAccuracy(att, def, move, Ab, Dd) ?? 100) / 100 * guard;
-    const R = MOVE_RULES[move.id] || {}, low = hitDamage(att, def, move, mt, eff, false, MIN_DMG_ROLL);
-    const minHits = move.hits ? (Ab.skillLink ? move.hits[1] : move.hits[0]) : 1;
-    const unsure = R.falseSwipe || R.delay || needsCharge(att, R) || R.pow === 'eruption' || R.pow === 'crush';
+    const shield = immediate && firstHitShield(def, move, Ab, Dd);
+    const firstDamage = shield === 'disguise' ? pctDmg(def, 1 / 8) : shield === 'ice' ? 0 : null;
+    const skipped = shield ? 1 : 0;
+    // 연속기의 두 번째 타격부터는 바뀐 모습으로 계산한다. 명중 판정은 첫 모습으로 한 번뿐이다.
+    let exposed = def;
+    if (maxHits > 1 && shield === 'ice') exposed = previewForm(def, { noice: true });
+    if (maxHits > 1 && shield === 'disguise' && def.sp === 778) exposed = previewForm(def, { disguiseBroken: true, hp: def.hp - firstDamage });
+    const critChance = immediate ? criticalHit(att, exposed, move, Ab, Dd, true) : 0;
+    const crit = critChance === 1;
+    if (immediate && minHits < maxHits && heldOf(att).loadedDice) minHits = Math.min(4, maxHits);
+    // 트리플킥·트리플악셀은 매 타격의 위력과 내림을 따로 계산한다. 같은 위력은 한 번만 계산한다.
+    const escalate = immediate && R.escalate;
+    let minimum = 0, estimate = 0;
+    for (let i = skipped + 1; i <= maxHits; i++) {
+      const part = escalate && i > 1 ? { ...move, p: move.p * i } : move;
+      const low = hitDamage(att, exposed, part, mt, eff, crit, MIN_DMG_ROLL);
+      minimum += Math.max(1, Math.floor(low));
+      const high = immediate && move.hits ? Math.floor(hitDamage(att, exposed, part, mt, eff, crit, 1)) : low / MIN_DMG_ROLL;
+      estimate += Math.max(1, high);
+      if (!escalate) break;
+    }
+    if (!escalate) {
+      minimum *= minHits - skipped;
+      estimate *= meanHits(minHits, maxHits, immediate && R.popBomb) - skipped;
+    }
+    minimum += firstDamage ?? 0;
+    estimate += firstDamage ?? 0;
+    const endure = immediate && !shield && minHits === 1 && def.hp >= def.maxhp && def.hp > 1 && (Dd.sturdy || heldOf(def).sash);
+    const nonlethal = R.falseSwipe && (firstDamage ?? 0) < def.hp;
+    const unsure = nonlethal || R.delay || charge || R.pow === 'eruption' || R.pow === 'crush';
     // 최저 피해로도 이번 턴에 쓰러뜨리면 남은 HP 전부, 그 외에는 같은 피해식으로 계산한 위력을 99%까지만 센다.
-    const ko = !unsure && Math.max(1, Math.floor(low)) * minHits >= def.hp;
-    const damage = ko ? def.hp : Math.min(def.hp * 0.99, Math.max(1, low / MIN_DMG_ROLL) * hits);
-    return damage * 50 / Math.floor(2 * att.lv / 5 + 2) * chance;
+    const ko = !unsure && !endure && minimum >= def.hp;
+    if (immediate && (nonlethal || (endure && maxHits === 1))) estimate = Math.max(0, Math.min(estimate, def.hp - 1));
+    const damage = ko ? def.hp : Math.min(def.hp * 0.99, estimate);
+    // 다음 턴을 쉬는 기술은 점수를 매길 때 계산해 동점 비교에도 쓰고, 나머지는 동점일 때만 계산한다.
+    let cachedKO;
+    const koGivenHit = () => {
+      if (!immediate || nonlethal || R.comeuppance) return 0;
+      if (ko) return 1;
+      if (cachedKO === undefined) {
+        const peak = (i, critical) => hitDamage(att, exposed, escalate && i > 1 ? { ...move, p: move.p * i } : move, mt, eff, critical, 1);
+        cachedKO = koOnHit(def.hp, critChance, peak, minHits, maxHits, R.popBomb, endure, firstDamage);
+      }
+      return cachedKO;
+    };
+    if (checks && (damage > 0 || shield === 'ice')) {
+      const odds = () => chance * koGivenHit();
+      checks.push({ target: def, immediate, sure: ko && !R.comeuppance, ice: shield === 'ice', odds });
+    }
+    // 모으는 동안 공격에 노출되는 기술만 준비 턴을 포함한 두 행동으로 나눈다.
+    const turns = charge && !R.invuln ? 2 : 1;
+    const score = damage * 50 / Math.floor(2 * att.lv / 5 + 2) * chance / turns;
+    // 반동으로 다음 턴을 쉬면 대상마다 명중 후 쓰러뜨릴 때는 전부, 살아남을 때는 절반만 센다.
+    return R.recharge ? score * (1 + koGivenHit()) / 2 : score;
   }
   // 다가갈지 정할 때는 기존 위력과 기본 명중률로 비교한다.
+  const hits = (minHits + maxHits) / 2;
   const phys = move.c === 2;
   const A = phys ? att.atk : att.spa, D = phys ? def.def : def.spd;
   const stab = mt && (att.types.includes(mt) || Ab.protean) ? (Ab.adapt ? 2 : 1.5) : 1;

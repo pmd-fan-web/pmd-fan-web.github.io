@@ -636,7 +636,7 @@ const Dungeon = (() => {
   // 동료를 리더 근처 빈 칸에 세운다 (층에 들어설 때)
   function placeAllies(p) {
     for (const a of run.party || []) {
-      if (a.fainted || a.hp <= 0) continue;
+      a.lastActSeq = a.lastHurtSeq = 0; if (a.fainted || a.hp <= 0) continue;   // D.seq는 층마다 0부터 (쓰러진 동료도 이 층에서 되살아날 수 있다)
       const spot = bfs(p.x, p.y, (x, y) => (x !== p.x || y !== p.y) && !creatureAt(x, y), { max: 400 });
       if (!spot) continue;
       a.x = spot.x; a.y = spot.y; a.dir = p.dir; a.tween = null; a.act = null; a.dead = false;
@@ -1058,7 +1058,6 @@ const Dungeon = (() => {
     }
     return targets;
   }
-  const hurtSinceAction = user => (user.lastHurtSeq || 0) > (user.lastActSeq || 0);
   function targetBlocked(t, R, struck) {
     return (R.first && struck) || (R.needSleepTarget && t.status !== 'slp') ||
       (R.sucker && (t.status === 'slp' || t.status === 'frz' || (!t.player && !t.target)));
@@ -1067,6 +1066,40 @@ const Dungeon = (() => {
     const R = MOVE_RULES[id] || {};
     return (user.status === 'slp') !== !!R.needSleepSelf || (R.focus && hurtSinceAction(user)) ||
       targetBlocked(t, R, user.struck?.has(t.id));
+  }
+  // 점수와 기절 기댓값이 모두 같으면 반동 피해나 다음 턴 행동 불가가 없는 기술을 우선한다.
+  function attackHasCost(user, move) {
+    const R = MOVE_RULES[move.id];
+    if (R?.recharge || R?.selfKO || R?.selfDmgPct) return true;
+    if (!(move.dr < 0)) return false;
+    const A = abilityOf(user);
+    return !A.rockHead && !A.magicGuard;
+  }
+  // 대상별 점수는 모두 같다. '나를 따라와' 동료만 시야 밖의 상대를 합계에서 뺀다.
+  function attackScore(user, targets, move, visibleOnly = false) {
+    const checks = [];
+    let s = 0;
+    for (const t of targets) {
+      if (!visibleOnly || seen(t)) s += moveScore(user, t, move, true, checks);
+    }
+    return attackRank(user, move, s, checks);
+  }
+  function attackRank(user, move, s, checks) {
+    let kos;
+    // 연속기 확률을 더할 때 생기는 부동소수점 오차로 동점이 깨지지 않게 한다.
+    const expectedKOs = () => {
+      if (kos === undefined) kos = Math.round(checks.reduce((sum, check) => sum + check.odds(), 0) * 1e12) / 1e12;
+      return kos;
+    };
+    const finishes = t => checks.some(check => check.sure && (!t || check.target === t));   // 대상 생략 시 한 마리라도 확정이면 true
+    const breaksIce = t => checks.some(check => check.ice && check.target === t);
+    return { s, hits: checks, expectedKOs, finishes, breaksIce, costly: attackHasCost(user, move) };
+  }
+  // 점수가 같을 때만 이번 턴에 쓰러뜨릴 적 수의 기댓값을 비교한다.
+  // 같은 적들이라도 더하는 순서에 따라 합계의 끝자리가 달라질 수 있어, 비교할 때만 반올림한다.
+  function compareAttacks(a, b) {
+    const total = x => Math.round(x.s * 1e9);
+    return total(b) - total(a) || b.expectedKOs() - a.expectedKOs() || a.costly - b.costly;
   }
   function useMove(user, slot, dir, opts = {}) {
     const mid = slot < 0 ? null : user.moves[slot].id;
@@ -1083,11 +1116,10 @@ const Dungeon = (() => {
     }
     user.dir = dir;
     if (user.sp === 681) { user.blade = move.c !== 1; formCheck(user); }   // 킬가르도: 공격이면 블레이드폼, 변화 기술이면 실드폼
-    if (user.sp === 648 && mid === 547) { user.pirouette = !user.pirouette; formCheck(user); }   // 메로엣타: 옛노래를 쓸 때마다
     if (!R.chain || !user.chain || user.chain.mid !== mid) user.chain = R.chain ? { mid, n: 0 } : null;
     // 조건 판정용: 지난 행동 이후 맞았는지
-    const ctx = { hurtSince: hurtSinceAction(user), hurtBy: user.lastHurtBy, prevAct: user.lastActSeq || 0, lastMissed: !!user.lastMissed };
-    user.lastActSeq = ++D.seq; user.lifeOrbHit = false;
+    const ctx = attackHistory(user);
+    user.lastActSeq = ++D.seq;
     const visible = user.player || seen(user);
     const color = TYPE_COLORS[(move.t || 1) - 1];
     // 모으기 1턴째
@@ -1161,14 +1193,17 @@ const Dungeon = (() => {
       user.lastMissed = true; afterUse(); return;
     }
     if (R.delay) {
-      for (const t of targets) { D.delayed.push({ at: D.turn + R.delay, user, t, move }); MoveSfx.struck(D.fx, t, 'hit', hitAt); MoveFx.miss(D.fx, t, user.fxUse); }   // 타격 그림은 실제로 떨어질 때 (endTurn)
+      D.delayed.push({ at: D.turn + R.delay, user, targets, move });
+      for (const t of targets) {
+        MoveSfx.struck(D.fx, t, 'hit', hitAt);
+        MoveFx.miss(D.fx, t, user.fxUse);   // 타격 그림은 실제로 떨어질 때 (resolveDelayed)
+      }
       log(L(`${jo(nm(user), '은')} 미래로 공격을 보냈다!`, `${nm(user)} foresaw an attack!`), hitAt);
       if (mastery) addMastery(user, user.moves[slot]);
       afterUse(); return;
     }
     user.lastMissed = false;
     user.landed = false;   // resolveHit에서 적에게 맞으면 true
-    user.selfScDone = false;
     for (const t of targets) {
       const struck = user.struck && user.struck.has(t.id);
       if (targetBlocked(t, R, struck)) {
@@ -1177,14 +1212,20 @@ const Dungeon = (() => {
         continue;
       }
       const p = powerFor(user, t, move, R, ctx, struck);
-      hitOrClear(user, t, p === move.p ? move : { ...move, p }, hitAt, R);
+      hitOrClear(user, t, p === move.p ? move : { ...move, p }, hitAt, R, ctx);
       (user.struck = user.struck || new Set()).add(t.id);
     }
+    // 용성군 등은 마지막 상대까지 같은 능력치로 공격한 뒤 반동을 한 번만 받는다.
+    if (move.ss && ctx.selfScDone && user.hp > 0) {
+      for (const [st, ch] of move.sc) if (ch < 0) statChange(user, st, ch, hitAt, user);
+    }
+    applyLifeOrb(user, ctx, hitAt);
     if (R.pivot && user.landed && user.hp > 0) pivotSwap(user, hitAt + 150);
     if (mastery && user.landed) addMastery(user, user.moves[slot]);
     afterUse();
 
     function afterUse() {
+      if (user.sp === 648 && mid === 547) { user.pirouette = !user.pirouette; formCheck(user, hitAt); }   // 옛노래는 빗나가거나 대상이 없어도 사용 후 전환
       if (R.chain && user.chain) user.chain.n++;
       if (R.recharge) user.recharge = true;
       if (R.selfKO && user.hp > 1) {
@@ -1207,29 +1248,6 @@ const Dungeon = (() => {
     }
   }
 
-  function powerFor(user, t, move, R, ctx, struck) {
-    let p = move.p;
-    switch (R.pow) {
-      case 'guts': if (['psn', 'par', 'brn'].includes(user.status)) p *= 2; break;
-      case 'venom': if (t.status === 'psn') p *= 2; break;
-      case 'brine': if (t.hp * 2 <= t.maxhp) p *= 2; break;
-      case 'eruption': p = Math.max(1, Math.floor(p * user.hp / user.maxhp)); break;
-      case 'stored': p = 20 + 20 * Object.values(user.stages).reduce((s, v) => s + Math.max(0, v), 0); break;
-      case 'revenge': if (ctx.hurtSince && ctx.hurtBy === t.id) p *= 2; break;
-      case 'payback': if (ctx.hurtSince) p *= 2; break;
-      case 'assurance': if ((t.lastHurtSeq || 0) > ctx.prevAct) p *= 2; break;
-      case 'firstStrike': if (!struck) p *= 2; break;
-      case 'stomp': if (ctx.lastMissed) p *= 2; break;
-      case 'hex': if (t.status) p *= 2; break;
-      case 'crush': p = Math.max(1, Math.floor(120 * t.hp / t.maxhp)); break;
-    }
-    if (R.chain && user.chain) {
-      const n = Math.min(user.chain.n, R.chain);
-      p = R.chainAdd ? p + 40 * n : p * Math.pow(2, n);
-    }
-    return p;
-  }
-
   // 난동 중: 가까운 적을 자동으로 공격
   function rampageStep(c) {
     // 난동 중에 기술 칸을 바꿨으면 원래 기술을 따라가고, 잊었으면 난동을 멈춘다 (예전에는 바뀐 칸의 기술을 PP 없이 끝없이 썼다)
@@ -1250,15 +1268,21 @@ const Dungeon = (() => {
 
   const abLog = (c, text, at) => { if (c.player || seen(c)) log(`[${abilityName(c.ability)}] ${text}`, at); };
 
+  // 생명의구슬은 한 번의 기술로 모든 상대를 처리한 뒤 한 번만 HP를 깎는다.
+  function applyLifeOrb(user, ctx, at) {
+    if (!ctx.lifeOrbHit || user.hp <= 0) return;
+    log(L(`${jo(nm(user), '은')} 생명이 조금 깎였다!`, `${nm(user)} lost some of its HP!`), at);
+    damage(user, pctDmg(user, 1 / 10), null, at);
+  }
   // 맞히기를 굴리고, 맞지 않았으면(빗나감·방어·면역) 그 과녁에 미리 넣어 둔 타격 그림을 거둔다. 맞았으면 true
-  function hitOrClear(user, tgt, move, at, R) {
+  function hitOrClear(user, tgt, move, at, R, ctx) {
     const was = user.landed; user.landed = false;
-    resolveHit(user, tgt, move, at, R);
+    resolveHit(user, tgt, move, at, R, ctx);
     const ok = user.landed; if (!ok) MoveFx.miss(D.fx, tgt, user.fxUse);
     user.landed = was || ok;
     return ok;
   }
-  function resolveHit(user, tgt, move, at, R = {}) {
+  function resolveHit(user, tgt, move, at, R, ctx) {
     if (tgt.hp <= 0) return;
     if (tgt.protecting && tgt !== user) { log(L(`${jo(nm(tgt), '은')} 공격으로부터 몸을 지켰다!`, `${nm(tgt)} protected itself!`), at); popup(tgt, L('방어', 'Protect'), '#9fd8ff', at); user.lastMissed = true; return; }
     if (tgt.charging && tgt.charging.invuln) { log(L(`${nm(tgt)}에게 공격이 닿지 않았다!`, `The attack couldn't reach ${nm(tgt)}!`), at); user.lastMissed = true; return; }
@@ -1285,12 +1309,13 @@ const Dungeon = (() => {
       if (R.popBomb && !A.skillLink) { hits = 1; while (hits < move.hits[1] && Math.random() < 0.9) hits++; }
       if (heldOf(user).loadedDice && move.hits && move.hits[1] > move.hits[0] && hits < 4) hits = Math.min(move.hits[1], move.hits[1] === 5 ? rint(4, 5) : 4);   // 속임수주사위: 4회 이상
       // 탈·아이스페이스는 첫 대만 막는다 (v0.93): 연속기는 남은 대가 그대로 들어간다 (원작처럼)
-      let blocked = false;
-      if (Dd.disguise && !tgt.disguiseBroken && r.dmg > 0) {   // 탈: 층마다 첫 공격을 탈이 대신 맞는다
+      const shield = firstHitShield(tgt, move, A, Dd);
+      const blocked = !!shield;
+      if (shield === 'disguise') {
         tgt.disguiseBroken = true; abLog(tgt, L(`${nm(tgt)}의 탈이 대신 공격을 받았다! 탈이 벗겨졌다!`, `${nm(tgt)}'s disguise took the hit! Its disguise was busted!`), at); formCheck(tgt, at, true);
-        damage(tgt, pctDmg(tgt, 1 / 8), null, at); blocked = true;
-      } else if (move.c === 2 && tgt.sp === 875 && !tgt.noice && (tgt.baseAbility ?? tgt.ability) === 248 && !A.moldBreaker) {
-        abLog(tgt, L(`${jo(nm(tgt), '은')} 얼음 얼굴로 공격을 막아냈다!`, `${nm(tgt)}'s Ice Face blocked the attack!`), at); tgt.noice = true; formCheck(tgt, at); blocked = true;
+        damage(tgt, pctDmg(tgt, 1 / 8), null, at);
+      } else if (shield === 'ice') {
+        abLog(tgt, L(`${jo(nm(tgt), '은')} 얼음 얼굴로 공격을 막아냈다!`, `${nm(tgt)}'s Ice Face blocked the attack!`), at); tgt.noice = true; formCheck(tgt, at);
       }
       if (blocked && hits <= 1) return;
       const parts = blocked ? [] : [r.dmg];   // 연속기: 한 대씩 (맞을 때마다 숫자를 띄운다)
@@ -1343,7 +1368,7 @@ const Dungeon = (() => {
       const Hu = heldOf(user);
       // 울퉁불퉁멧은 접촉 반격 특성(까칠한피부 등)과 겹치지 않는다
       if (Hu.shellBell && total > 0 && user.hp > 0) heal(user, Math.max(1, Math.floor(total / Hu.shellBell)), at);
-      if (Hu.lifeOrb && total > 0 && user.hp > 0 && !user.lifeOrbHit) { user.lifeOrbHit = true; log(L(`${jo(nm(user), '은')} 생명이 조금 깎였다!`, `${nm(user)} lost some of its HP!`), at); damage(user, pctDmg(user, 1 / 10), null, at); }
+      if (Hu.lifeOrb && total > 0 && user.hp > 0) ctx.lifeOrbHit = true;
       if (heldOf(tgt).helmet && !abilityOf(tgt).contact?.dmg && isContact(move) && total > 0 && user.hp > 0) { log(L(`${jo(nm(user), '은')} ${jo(ITEMS[tgt.held].n, '으로')} 데미지를 입었다!`, `${nm(user)} was hurt by the ${ITEMS[tgt.held].n}!`), at); damage(user, pctDmg(user, 1 / heldOf(tgt).helmet), tgt, at); }
       if (tgt.hp > 0 && total > 0 && abilityOf(tgt).colorChange && mt && !(tgt.types.length === 1 && tgt.types[0] === mt)) { tgt.types = [mt]; abLog(tgt, L(`${jo(nm(tgt), '은')} ${typeName(mt)} 타입이 되었다!`, `${nm(tgt)} became the ${typeName(mt)} type!`), at); }
     } else if (R.seed) {
@@ -1366,13 +1391,12 @@ const Dungeon = (() => {
     }
     if (move.sc && secondary && Math.random() * 100 < move.scc * serene) {
       // 자신의 능력 변화는 한 번 쓸 때 한 번만 (주변 기술로 여럿을 맞혀도 겹치지 않게)
-      const selfOk = user.hp > 0 && !user.selfScDone;
+      const selfOk = user.hp > 0 && !ctx.selfScDone;
       for (const [st, ch] of move.sc) {
-        if (move.ss) { if (selfOk) statChange(user, st, ch, at, user); continue; }
-        if (ch < 0 && tgt.hp > 0) statChange(tgt, st, ch, at, user);
+        if (!move.ss && ch < 0 && tgt.hp > 0) statChange(tgt, st, ch, at, user);
         if (ch > 0 && selfOk) statChange(user, st, ch, at, user);
       }
-      if (move.ss || move.sc.some(([, ch]) => ch > 0)) user.selfScDone = true;
+      if (selfOk && (move.ss || move.sc.some(([, ch]) => ch > 0))) ctx.selfScDone = true;
     }
   }
   // 스케치 (v0.99): 리더는 상대 기술 중 골라서, 동료는 아무거나 하나. 적이 쓰면 아무 일도 없다
@@ -1543,9 +1567,6 @@ const Dungeon = (() => {
     }
   }
   // eff: 타입 상성 배율 (데미지 숫자 색과 크기를 바꾼다)
-  // 최대 HP에 비례하는 데미지 (독·화상·모래바람·까칠한피부·울퉁불퉁멧·함정 등): 보스는 HP가 많아서 절반만
-  const BOSS_PCT_MUL = 0.5;
-  const pctDmg = (c, frac) => Math.max(1, Math.floor(c.maxhp * frac * (c.boss ? BOSS_PCT_MUL : 1)));
   // multi: 연속기(2회 이상)로 한꺼번에 받은 데미지. 옹골참·기합의띠는 첫 대만 버티고 다음 대에 쓰러지므로 버티지 못한다 (원작과 같게, v0.91)
   function damage(c, amt, src, at, eff = 1, crit = false, multi = false, noPop = false) {
     if (c.hp <= 0) return;
@@ -1568,7 +1589,7 @@ const Dungeon = (() => {
     noteHp(c, at, c.hp); c.hp -= amt; c.hurtAt = at;
     if (A.berserk && wasAboveHalf && c.hp > 0 && c.hp <= c.maxhp / 2 && !c.berserkUsed) { c.berserkUsed = true; abLog(c, L(`${jo(nm(c), '은')} 발끈했다!`, `${nm(c)} went berserk!`), at); statChange(c, 4, 1, at, c); }
     if (c.player && amt >= c.maxhp * 0.2) setFace('Pain', 1200);
-    c.lastHurtSeq = ++D.seq; c.lastHurtBy = src ? src.id : null;
+    c.lastHurtSeq = ++D.seq;
     if (noPop) { if (crit) popup(c, L('급소!', 'Crit!'), '#ff5ce1', at, 'small'); }   // 연속기: 한 대씩 따로 띄웠다
     else if (crit) popup(c, amt + (eff > 1 ? '!!' : '!'), '#ff5ce1', at, 'big');
     else if (eff > 1) popup(c, amt + '!', '#ffb02e', at, 'big');
@@ -1951,11 +1972,12 @@ const Dungeon = (() => {
   function allyCanHit(e, origin, foe, slot) {
     if (slot && (!(slot.pp > 0) || moveOff(e, slot.id) || selfKOBlocked(e, slot.id) || repeatBlocked(e, slot.id, D.turn))) return false;
     const move = slot ? liveMove(e, slot.id) : NORMAL_ATTACK;
-    return allyHitScore(e, origin, foe, move, slot?.id) > 0;
+    const checks = intactIceFace(foe) ? [] : null;
+    return allyHitScore(e, origin, foe, move, slot?.id, checks) > 0 || !!checks?.length;
   }
 
   // origin에서 foe에게 이 기술이 닿을 때의 점수 (닿지 않거나 쓸 수 없으면 0). 리더의 자동 전투와 같은 moveScore
-  function allyHitScore(e, origin, foe, move, id) {
+  function allyHitScore(e, origin, foe, move, id, checks) {
     if (e.moveOnly || !move || move.c === 1 || move.r === 's') return 0;
     if (!hostileTo(e, foe) || foe.hp <= 0 || foe.protecting || foe.charging?.invuln) return 0;
     const dx = foe.x - origin.x, dy = foe.y - origin.y;
@@ -1982,13 +2004,14 @@ const Dungeon = (() => {
     } else if (move.r === 'r') {
       reaches = dist <= 3 && los(from.x, from.y, foe.x, foe.y);
     }
-    return reaches ? moveScore(e, foe, move) : 0;
+    return reaches ? moveScore(e, foe, move, true, checks) : 0;
   }
 
   // 범위 기술은 맞는 상대 모두의 점수를 더한다 (관통·넓은 기술·주위 기술). 맞는 상대는 useMove와 같은 판정으로 찾는다
   function allyAttackScore(e, target, dir, move, id) {
-    let score = allyHitScore(e, e, target, move, id);
-    if (!(score > 0)) return 0;
+    const checks = [];
+    let score = allyHitScore(e, e, target, move, id, checks);
+    if (!checks.length) return null;
     const rule = MOVE_RULES[id];
     const hits = move.r === 'r' ? areaTargets(e)
       : move.r === 'p' && rule?.pierce ? projectilePath(e, dir, true).targets
@@ -1996,22 +2019,24 @@ const Dungeon = (() => {
       : move.r === 'f' && rule?.line ? lineTargets(e, dir, rule.line) : [];
     const visibleOnly = tacticOf(e) === 'follow';   // 따라와: 안 보이는 적은 세지 않는다 (맞을 수는 있다)
     for (const foe of hits) {
-      if (foe !== target && (!visibleOnly || seen(foe))) score += allyHitScore(e, e, foe, move, id);
+      if (foe !== target && (!visibleOnly || seen(foe))) score += allyHitScore(e, e, foe, move, id, checks);
     }
-    return score;
+    return attackRank(e, move, score, checks);
   }
 
-  // 가장 점수가 높은 공격 (같으면 PP가 많은 기술). i: -1은 일반 공격, 닿는 공격이 없으면 null
+  // 리더와 같은 기준으로 비교한다. i: -1은 일반 공격, 닿는 공격이 없으면 null
   function bestAllyAttack(e, target, usable) {
     const dir = dirIndex(target.x - e.x, target.y - e.y);
-    let score = allyHitScore(e, e, target, NORMAL_ATTACK);
-    let best = score > 0 ? { i: -1, pp: Infinity } : null;
+    let rank = allyAttackScore(e, target, dir, NORMAL_ATTACK);
+    let best = rank ? { i: -1, pp: Infinity } : null;
     // usable: enemyAct가 지금 쓸 수 있는 기술만 슬롯 순서대로 넘긴다
     for (const o of usable) {
-      const total = allyAttackScore(e, target, dir, o.m, o.id);
-      if (total > score || (total === score && best && o.pp > best.pp)) {
+      const candidate = allyAttackScore(e, target, dir, o.m, o.id);
+      if (!candidate) continue;
+      const order = rank ? compareAttacks(candidate, rank) : -1;
+      if (order < 0 || (order === 0 && o.pp > best.pp)) {
         best = o;
-        score = total;
+        rank = candidate;
       }
     }
     return best;
@@ -2368,10 +2393,22 @@ const Dungeon = (() => {
       const rate = e.ally ? (p.boss ? 0.5 : 0.3) : smartFoes() || e.boss ? 0.35 : 0.2;
       if (dis.length && Math.random() < rate * nerve) { const o = pick(dis); useMove(e, o.i, o.m.r === 'r' ? e.dir : confuse(e, dirIndex(dx, dy))); return; }
     }
-    // 동료는 상대에게 가장 효과적인 공격을 고른다 (면역·흡수되는 기술은 쓰지 않는다). 적은 지금처럼 무작위
-    const score = o => moveScore(e, p, o.m) * (MOVE_RULES[o.id]?.pierce && (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) ? pierceN(e, dirIndex(dx, dy)) : 1);   // 관통기: 한 줄의 적 수만큼
-    const best = list => list.filter(o => !attackBlocked(e, p, o.id)).map(o => ({ o, s: score(o) }))
-      .filter(x => x.s > 0).sort((a, b) => b.s - a.s || b.o.pp - a.o.pp)[0]?.o;   // 같으면 남은 PP가 많은 기술
+    // 동료와 똑똑한 적은 자동 전투와 같은 기준으로 실제 타격 대상마다 점수를 더한다.
+    const score = o => {
+      const R = MOVE_RULES[o.id];
+      const visibleOnly = e.ally && tacticOf(e) === 'follow';
+      if (o.m.r === 'r') return attackScore(e, areaTargets(e), o.m, visibleOnly);
+      if (o.m.r === 'p' || R?.line) {
+        const dir = dirIndex(dx, dy);
+        const targets = R?.line ? lineTargets(e, dir, R.line) : projectilePath(e, dir, R?.pierce).targets;
+        return targets.includes(p) ? attackScore(e, targets, o.m, visibleOnly) : null;
+      }
+      if (R?.wide) return attackScore(e, wideTargets(e, dirIndex(dx, dy)), o.m, visibleOnly);
+      if (R?.reach >= 2 && !reachHit(e, p)) return null;
+      return attackScore(e, [p], o.m);
+    };
+    const best = list => list.filter(o => !attackBlocked(e, p, o.id)).map(o => ({ ...o, ...score(o) }))
+      .filter(x => x.s > 0 || x.breaksIce?.(p)).sort((a, b) => compareAttacks(a, b) || b.pp - a.pp)[0];
     if ((e.ally || smartFoes()) && sees && dist === 1 && diagOK(e.x, e.y, Math.sign(dx), Math.sign(dy))) {
       const dir = confuse(e, dirIndex(dx, dy));
       const status = usable.filter(o => o.m.c === 1 && worthUsing(e, p, o.m));
@@ -2382,7 +2419,9 @@ const Dungeon = (() => {
         return;
       }
       const atk = best(usable.filter(o => o.m.c !== 1 && o.m.r !== 's'));
-      useMove(e, atk && score(atk) > moveScore(e, p, NORMAL_ATTACK) ? atk.i : -1, dir);
+      const basic = attackScore(e, [p], NORMAL_ATTACK);
+      if (atk && compareAttacks(atk, basic) < 0) useMove(e, atk.i, dir);
+      else if (basic.s > 0 || basic.breaksIce(p)) useMove(e, -1, dir);
       return;
     }
     if (sees && dist === 1 && diagOK(e.x, e.y, Math.sign(dx), Math.sign(dy))) {
@@ -2485,8 +2524,6 @@ const Dungeon = (() => {
     }
     return false;
   }
-  // 관통 기술이 이 방향으로 맞힐 적 수 (AI 점수용, 최소 1)
-  function pierceN(c, dir) { return Math.max(1, projectilePath(c, dir, true).targets.length); }
   // 직선 기술·던지기가 닿는지 (벽 모서리는 지나간다)
   function lineClear(c, dir, dist) {
     let x = c.x, y = c.y;
@@ -2530,7 +2567,9 @@ const Dungeon = (() => {
         if (action.autoFace !== false) autoFace(p, mv, m.id);
         useMove(p, action.slot, confuse(p, p.dir)); used = true; break;
       }
-      case 'wait': used = true; break;
+      case 'wait':
+        if (!action.auto && p.sp === 681) { p.blade = false; formCheck(p); }
+        used = true; break;
       case 'item': used = useItem(action.slot, action.mode, action.move, action.ally); break;
       case 'dropMany': used = dropMany(action.slots); break;
       case 'foot': used = footAction(action.mode, action.slot, action.ally); break;
@@ -2984,6 +3023,25 @@ const Dungeon = (() => {
     newFloor();
   }
 
+  // 같은 대상에게 여러 번 예약해도 시전별로 처리한다. 명중 판정 없이 원래 대상을 따라간다.
+  function resolveDelayed() {
+    for (const dl of D.delayed.filter(x => D.turn >= x.at)) {
+      const ctx = {};
+      for (const t of dl.targets) {
+        if (t.hp <= 0 || (!t.player && !D.mons.includes(t))) continue;
+        const at = Math.max(T.cursor, T.moveEnd);
+        log(L(`${dl.move.n}의 공격이 ${nm(t)}에게 떨어졌다!`, `${nm(t)} took the ${dl.move.n} attack!`), at);
+        D.fx.push({ kind: 'ring', x: t.x, y: t.y, at, dur: 400 * spd(), color: '#f95587' });
+        dl.user.fxUse = MoveFx.begin(D.turn);
+        if (t.player || seen(t)) MoveFx.hit(D.fx, dl.move.id, dl.user, [t], at, spd());
+        hitOrClear(dl.user, t, { ...dl.move, a: 0 }, at, {}, ctx);
+        T.cursor = at + 250;
+      }
+      applyLifeOrb(dl.user, ctx, T.cursor);
+    }
+    D.delayed = D.delayed.filter(x => D.turn < x.at);
+  }
+
   function afterPlayer() {
     const p = P();
     statusTick(p);
@@ -3020,18 +3078,7 @@ const Dungeon = (() => {
       D.dead = true; stopAuto();
       D.prompts = [() => Game.endRun('wind')];
     }
-    for (const dl of D.delayed.filter(x => D.turn >= x.at)) {
-      if (dl.t.hp > 0 && (dl.t.player || D.mons.includes(dl.t))) {
-        const at = Math.max(T.cursor, T.moveEnd);
-        log(L(`${dl.move.n}의 공격이 ${nm(dl.t)}에게 떨어졌다!`, `${nm(dl.t)} took the ${dl.move.n} attack!`), at);
-        D.fx.push({ kind: 'ring', x: dl.t.x, y: dl.t.y, at, dur: 400 * spd(), color: '#f95587' });
-        dl.user.fxUse = MoveFx.begin(D.turn);
-        if (dl.t.player || seen(dl.t)) MoveFx.hit(D.fx, dl.move.id, dl.user, [dl.t], at, spd());   // 타격 그림은 쓸 때가 아니라 떨어질 때
-        hitOrClear(dl.user, dl.t, { ...dl.move, a: 0 }, at);
-        T.cursor = at + 250;
-      }
-    }
-    D.delayed = D.delayed.filter(x => D.turn < x.at);
+    resolveDelayed();
     // 배고픔 / 회복
     const b0 = p.belly;
     p.belly = Math.max(0, p.belly - 0.08 * ((weatherNow() === 'snow' && !p.types.includes(15)) || (weatherRaw() === 'hsand' && !p.types.some(t => t === 5 || t === 6 || t === 9)) ? 1.5 : 1) * (heldOf(p).bellyMul || 1) * (run.hard ? HARD_BELLY_MUL : 1));
@@ -3628,7 +3675,7 @@ const Dungeon = (() => {
     if (a.kind === 'rest') {
       if (p.hp >= p.maxhp && !p.status) { stopAuto(L('HP가 가득 찼다.', 'HP is full.')); return; }
       if (p.belly <= 0) { stopAuto(); return; }
-      act({ t: 'wait' }); return;
+      act({ t: 'wait', auto: true }); return;
     }
     let step = null;
     const AO = { known: true, blockMons: true, seenOnly: true, self: p, avoidTraps: true, passAllies: true, straight: { dir: p.dir } };
@@ -3697,13 +3744,10 @@ const Dungeon = (() => {
     const sx = Math.sign(dx), sy = Math.sign(dy), mx = p.x + sx, my = p.y + sy, mid = creatureAt(mx, my);
     return openAt(mx, my) && (!mid || (party(p) && party(mid))) && diagOK(p.x, p.y, sx, sy) && diagOK(mx, my, sx, sy);
   }
-  // 지금 실제로 쓰일 기술 (자동 전투·AI가 사거리를 판단할 때, v1.06): 와이드포스는 사이코필드에서 땅에 있으면 주변 범위
-  // 자동 전투·AI가 고를 때 보는 기술: 와이드포스(사이코필드), 웨더볼(날씨에 따른 타입·위력 100, v1.13)
-  // 어시스트파워·기어오르기: 탐험대(리더·동료)는 실제로 칠 때와 같은 위력 (20 + 오른 랭크 합 × 20)으로 본다
+  // 사거리와 타입을 먼저 정하고, 대상별 위력은 moveScore에서 실제 전투와 같은 powerFor로 계산한다.
   const liveMove = (c, id) => {
     const m = DATA.moves[id]; if (!m) return m;
     const R = MOVE_RULES[id];
-    if (R?.pow === 'stored' && party(c)) return { ...m, p: powerFor(c, null, m, R) };
     if (id === EXPANDING_FORCE && CUR_TERRAIN === 'psychic' && grounded(c)) return { ...m, r: 'r' };
     const wbT = R?.weatherBall && { sun: 10, rain: 11, sand: 6, snow: 15 }[abilityOf(c).megaSol ? 'sun' : weatherNow()];
     return wbT ? { ...m, t: wbT, p: 100 } : m;
@@ -3719,21 +3763,33 @@ const Dungeon = (() => {
   const adjacent = (p, f) => cheb(p, f) === 1 && diagOK(p.x, p.y, Math.sign(f.x - p.x), Math.sign(f.y - p.y));
   // 한 명령 안에서만 적 발견과 공격 선택 결과를 공유한다. 다음 턴에는 적과 기술을 다시 확인한다.
   function autoScan() {
-    return { foes: hostilesVisible(), attacks: new Map(), areaScores: [] };
+    return { foes: hostilesVisible(), attacks: new Map(), moves: [] };
   }
-  // 지금 쓸 수 있고 실제 타격 대상 중 하나 이상에게 피해를 줄 수 있는 공격만 남긴다.
+  // 피해를 주거나 아이스페이스를 깰 수 있는 공격만 남긴다.
   function autoAttacks(p, tgt, scan = autoScan()) {
     if (scan.attacks.has(tgt)) return scan.attacks.get(tgt);
     const cands = [];
     scan.attacks.set(tgt, cands);
+    const add = c => { if (c.s > 0 || c.breaksIce(tgt)) cands.push(c); };
     const dx = tgt.x - p.x, dy = tgt.y - p.y, dist = Math.max(Math.abs(dx), Math.abs(dy));
     const inLine = dist <= PROJ_RANGE && (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy));
     if (!inLine && dist > 3) return cands;
     const dir = dirIndex(dx, dy), melee = adjacent(p, tgt);
-    if (melee && canBasic(p)) cands.push({ slot: -1, s: moveScore(p, tgt, NORMAL_ATTACK) });
+    if (melee && canBasic(p)) {
+      add({ slot: -1, dir, mv: NORMAL_ATTACK, ...attackScore(p, [tgt], NORMAL_ATTACK) });
+    }
     p.moves.forEach((m, i) => {
       const mv = autoMove(p, tgt, m);
       if (!mv || mv.c === 1 || mv.r === 's') return;
+      // 같은 방향의 관통기와 방향에 무관한 주변 기술은 한 번만 계산한다. 전부 면역인 경우도 포함.
+      if (scan.moves[i] == null) scan.moves[i] = new Map();
+      const byDir = scan.moves[i];
+      const aim = mv.r === 'r' ? null : dir;
+      const cached = byDir.get(aim);
+      if (cached) {
+        if (cached.targets.includes(tgt)) add(cached);
+        return;
+      }
       const R = MOVE_RULES[m.id];
       let targets;
       if (mv.r === 'r') {
@@ -3749,17 +3805,45 @@ const Dungeon = (() => {
         else targets = R?.wide ? wideTargets(p, dir) : [tgt];
       }
       if (!targets.includes(tgt)) return;
-      // 주변 기술은 어느 적을 보고 있든 타격 대상과 합계가 같다. 전부 면역인 0점도 재사용한다.
-      let s = mv.r === 'r' ? scan.areaScores[i] : null;
-      if (s == null) {
-        s = targets.reduce((sum, t) => sum + moveScore(p, t, mv), 0);
-        if (mv.r === 'r') scan.areaScores[i] = s;
-      }
-      if (s > 0) cands.push({ slot: i, mv, s, targets });
+      const c = { slot: i, dir: aim, mv, targets, ...attackScore(p, targets, mv) };
+      byDir.set(aim, c);
+      add(c);
     });
     return cands;
   }
-  const approachPath = (p, f) => bfs(p.x, p.y, (x, y) => Math.max(Math.abs(x - f.x), Math.abs(y - f.y)) <= 1 && diagOK(x, y, Math.sign(f.x - x), Math.sign(f.y - y)), { blockMons: true, self: p, avoidTraps: true, passAllies: true, max: 1500 });
+  function approachPath(p, f) {
+    // bfs는 도착 칸의 점유 여부를 검사하지 않으므로 비켜 주지 않는 상대가 있는 칸은 목표에서 뺀다.
+    return bfs(p.x, p.y, (x, y) => {
+      if (Math.max(Math.abs(x - f.x), Math.abs(y - f.y)) !== 1 || !diagOK(x, y, Math.sign(f.x - x), Math.sign(f.y - y))) return false;
+      const other = creatureAt(x, y);
+      return !other || other.ally || other.letPass;
+    }, { blockMons: true, self: p, avoidTraps: true, passAllies: true, max: 1500 });
+  }
+  // 모든 방향에서 지금 닿는 공격을 평타와 비교한다. 한 번이라도 동점 이상이면 원래 선택을 유지한다.
+  function approachChoice(p, tgt, cands, foes, scan) {
+    if (p.boundT > 0) return;
+    const basic = moveScore(p, tgt, NORMAL_ATTACK, false);
+    const attacks = new Set();
+    for (const f of foes) for (const c of autoAttacks(p, f, scan)) {
+      if (attacks.has(c)) continue;
+      attacks.add(c);
+      const power = c.hits.reduce((sum, hit) => sum + moveScore(p, hit.target, c.mv, false), 0);
+      if (power >= basic) return;
+    }
+    const path = approachPath(p, tgt);
+    if (!path) return;
+    // 웅덩이에서 나올 때 동료가 자리를 바꾸거나 비켜 줄 수 있어야 한다.
+    const other = creatureAt(path.fx, path.fy);
+    if (other && !passable(other, p.x, p.y) && !(other.ally && allyStepAside(other, p))) return;
+    // 다가갈 수 있어도 이번 턴에 쓰러뜨릴 적이 있으면 그 기술과 방향 중에서만 고른다.
+    const finishers = [...attacks].filter(c => c.finishes());
+    if (finishers.length) return { attacks: finishers };
+    if (intactIceFace(tgt)) {
+      const progress = cands.filter(c => c.hits.some(hit => hit.target === tgt && hit.immediate));
+      if (progress.length) return { attacks: progress };
+    }
+    return { path };
+  }
   function enemiesNearby(kind, scan = autoScan()) {
     const p = P();
     return scan.foes.some(f => kind === 'rest' || adjacent(p, f) || autoAttacks(p, f, scan).length || approachPath(p, f));
@@ -3770,14 +3854,15 @@ const Dungeon = (() => {
     if (p.hp < p.maxhp * AUTO_STOP_HP) { log(L('HP가 너무 낮다! 직접 조작하세요.', 'HP is too low! Take control yourself.'), now()); return; }
     // 지금 칠 수 있는 가장 가까운 적 → 아니면 걸어서 가장 가까이 갈 수 있는 적
     let tgt, cands;
-    for (const f of foes.slice().sort((a, b) => cheb(a, p) - cheb(b, p))) {
+    const nearest = foes.slice().sort((a, b) => cheb(a, p) - cheb(b, p));
+    for (const f of nearest) {
       cands = autoAttacks(p, f, scan);
       if (cands.length) { tgt = f; break; }
     }
     if (!tgt) {
       let path;
       for (const f of foes) {
-        if (adjacent(p, f)) { act({ t: 'wait' }); return; }   // 잠듦·모으기 처리는 act에 맡긴다.
+        if (adjacent(p, f)) { act({ t: 'wait', auto: true }); return; }   // 잠듦·모으기 처리는 act에 맡긴다.
         const ph = approachPath(p, f);
         if (ph && (!path || ph.len < path.len)) path = ph;
       }
@@ -3785,22 +3870,23 @@ const Dungeon = (() => {
       act({ t: 'move', dir: dirIndex(path.fx - p.x, path.fy - p.y) });
       return;
     }
-    // 동점이면 남은 PP가 많은 쪽 (일반 공격은 PP가 들지 않아 가장 먼저), 그다음 앞 칸의 기술을 고른다.
-    const ppLeft = c => c.slot < 0 ? Infinity : p.moves[c.slot].pp;
-    const better = (a, b) => b.s - a.s || ppLeft(b) - ppLeft(a) || a.slot - b.slot;
-    cands.sort(better);
-    const best = cands[0], melee = adjacent(p, tgt);
-    // 선공기가 닿으면 다가가지 않는다. 사용할 기술은 다른 공격과 함께 점수로 고른다.
-    if (!melee && canBasic(p) && !cands.some(c => c.mv.r === 'f')) {
-      // 다가갈지는 남은 HP와 상관없는 세기로 정한다. 길이 없으면 닿는 기술이라도 쓴다.
-      const basic = moveScore(p, tgt, NORMAL_ATTACK, false);
-      const power = c => c.targets.reduce((sum, t) => sum + moveScore(p, t, c.mv, false), 0);
-      if (cands.every(c => power(c) < basic)) {
-        const go = approachPath(p, tgt);
-        if (go) { act({ t: 'move', dir: dirIndex(go.fx - p.x, go.fy - p.y) }); return; }
+    const melee = adjacent(p, tgt);
+    if (!melee && canBasic(p)) {
+      const choice = approachChoice(p, tgt, cands, nearest, scan);
+      if (choice?.path) {
+        const { fx, fy } = choice.path;
+        act({ t: 'move', dir: dirIndex(fx - p.x, fy - p.y) });
+        return;
       }
+      if (choice) cands = choice.attacks;
     }
-    if (melee || best.mv.r !== 'r') p.dir = dirIndex(tgt.x - p.x, tgt.y - p.y);
+    // 반동 여부까지 같으면 일반 공격, 남은 PP가 많은 기술, 앞 칸의 기술 순으로 고른다.
+    const ppLeft = c => c.slot < 0 ? Infinity : p.moves[c.slot].pp;
+    const better = (a, b) => compareAttacks(a, b) || ppLeft(b) - ppLeft(a) || a.slot - b.slot;
+    cands.sort(better);
+    const best = cands[0];
+    if (best.dir != null) p.dir = best.dir;
+    else if (melee) p.dir = dirIndex(tgt.x - p.x, tgt.y - p.y);
     act(best.slot < 0 ? { t: 'attack' } : { t: 'skill', slot: best.slot, autoFace: false });
   }
 

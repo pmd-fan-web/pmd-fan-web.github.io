@@ -59,7 +59,7 @@ const MOVE_RULE_EN = {
 "상대의 HP가 절반 이하이면 위력이 2배.": "Power doubles if the target is at half HP or less.",
 "자신의 HP가 적을수록 위력이 떨어진다.": "Power drops the lower the user's HP.",
 "자신의 능력이 올라간 단계만큼 위력이 20씩 오른다.": "Power rises by 20 for each stage the user's stats are raised.",
-"지난 행동 이후 그 상대에게 공격받았다면 위력이 2배.": "Power doubles if that target hit the user since its last action.",
+"지난 일반 공격이나 기술 사용 이후 데미지를 입었다면 대상에 관계없이 위력이 2배.": "Power doubles against any target if the user took damage since its last basic attack or move.",
 "지난 행동 이후 공격을 받았다면 위력이 2배.": "Power doubles if the user was hit since its last action.",
 "지난 행동 이후 상대가 이미 데미지를 입었다면 위력이 2배.": "Power doubles if the target already took damage since the user's last action.",
 "그 적에게 하는 첫 공격이면 위력이 2배.": "Power doubles on its first attack against that foe.",

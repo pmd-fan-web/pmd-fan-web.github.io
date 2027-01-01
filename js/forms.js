@@ -100,7 +100,7 @@ function wantedForm(c) {
 }
 
 // 모습 바꾸기. 바뀌었으면 true
-function setForm(c, fid) {
+function setForm(c, fid, loadSprite = true) {
   const target = fid && fid !== c.sp ? fid : null;
   if ((c.fsp || null) === target) return false;
   if (c.baseAbility == null) c.baseAbility = c.ability;
@@ -111,8 +111,15 @@ function setForm(c, fid) {
   c.types = d.t.slice();
   c.ability = target ? (d.ab[slot] || d.ab[0] || [c.baseAbility])[0] : c.baseAbility;
   recalc(c);
-  if (typeof Sprites !== 'undefined') Sprites.load(looksOf(c), c.shiny);
+  if (loadSprite && typeof Sprites !== 'undefined') Sprites.load(looksOf(c), c.shiny);
   return true;
+}
+// 전투 예상용: 실제 모습·능력치와 그림 로딩에 손대지 않는다.
+function previewForm(c, changes) {
+  if (!FORMS_OF[c.sp]) return c;
+  const copy = { ...c, ...changes };
+  setForm(copy, wantedForm(copy), false);
+  return copy;
 }
 // 되어야 할 모습으로 맞춘다. 바뀌었으면 { from, to, kind }
 function updateForm(c) {
