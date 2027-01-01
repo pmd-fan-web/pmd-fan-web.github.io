@@ -1067,7 +1067,7 @@ const Dungeon = (() => {
     return (user.status === 'slp') !== !!R.needSleepSelf || (R.focus && hurtSinceAction(user)) ||
       targetBlocked(t, R, user.struck?.has(t.id));
   }
-  // 실제 반동을 받거나 다음 행동을 쉬는 기술은 점수와 기절 기댓값이 모두 같을 때만 후순위다.
+  // 점수와 기절 기댓값이 모두 같으면 반동 피해나 다음 턴 행동 불가가 없는 기술을 우선한다.
   function attackHasCost(user, move) {
     const R = MOVE_RULES[move.id];
     if (R?.recharge || R?.selfKO || R?.selfDmgPct) return true;

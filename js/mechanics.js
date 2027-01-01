@@ -409,7 +409,7 @@ function firstHitShield(def, move, A, Dd) {
   return null;
 }
 
-// 동점일 때만 계산한다. 명중한 뒤 피해 난수(0.85 이상 1 미만)와 급소로 남은 HP를 깎을 확률.
+// 명중한 뒤 피해 난수(0.85 이상 1 미만)와 급소로 남은 HP를 깎을 확률.
 function koOnHit(hp, critChance, peak, minHits, maxHits, popBomb, endure, firstDamage) {
   // 탈의 고정 피해 또는 아이스페이스의 0을 먼저 반영한다. 연속기의 횟수 확률은 원래 순서 그대로.
   if (firstDamage != null) {
@@ -513,18 +513,26 @@ function moveScore(att, def, move, capped = true, checks) {
     const ko = !unsure && !endure && minimum >= def.hp;
     if (immediate && (nonlethal || (endure && maxHits === 1))) estimate = Math.max(0, Math.min(estimate, def.hp - 1));
     const damage = ko ? def.hp : Math.min(def.hp * 0.99, estimate);
-    if (checks && (damage > 0 || shield === 'ice')) {
-      const odds = () => {
-        if (!immediate || nonlethal || R.comeuppance) return 0;
-        if (ko) return chance;
+    // 다음 턴을 쉬는 기술은 점수를 매길 때 계산해 동점 비교에도 쓰고, 나머지는 동점일 때만 계산한다.
+    let cachedKO;
+    const koGivenHit = () => {
+      if (!immediate || nonlethal || R.comeuppance) return 0;
+      if (ko) return 1;
+      if (cachedKO === undefined) {
         const peak = (i, critical) => hitDamage(att, exposed, escalate && i > 1 ? { ...move, p: move.p * i } : move, mt, eff, critical, 1);
-        return chance * koOnHit(def.hp, critChance, peak, minHits, maxHits, R.popBomb, endure, firstDamage);
-      };
+        cachedKO = koOnHit(def.hp, critChance, peak, minHits, maxHits, R.popBomb, endure, firstDamage);
+      }
+      return cachedKO;
+    };
+    if (checks && (damage > 0 || shield === 'ice')) {
+      const odds = () => chance * koGivenHit();
       checks.push({ target: def, immediate, sure: ko && !R.comeuppance, ice: shield === 'ice', odds });
     }
     // 모으는 동안 공격에 노출되는 기술만 준비 턴을 포함한 두 행동으로 나눈다.
     const turns = charge && !R.invuln ? 2 : 1;
-    return damage * 50 / Math.floor(2 * att.lv / 5 + 2) * chance / turns;
+    const score = damage * 50 / Math.floor(2 * att.lv / 5 + 2) * chance / turns;
+    // 반동으로 다음 턴을 쉬면 대상마다 명중 후 쓰러뜨릴 때는 전부, 살아남을 때는 절반만 센다.
+    return R.recharge ? score * (1 + koGivenHit()) / 2 : score;
   }
   // 다가갈지 정할 때는 기존 위력과 기본 명중률로 비교한다.
   const hits = (minHits + maxHits) / 2;
