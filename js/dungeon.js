@@ -636,7 +636,7 @@ const Dungeon = (() => {
   // 동료를 리더 근처 빈 칸에 세운다 (층에 들어설 때)
   function placeAllies(p) {
     for (const a of run.party || []) {
-      if (a.fainted || a.hp <= 0) continue;
+      a.lastActSeq = a.lastHurtSeq = 0; if (a.fainted || a.hp <= 0) continue;   // D.seq는 층마다 0부터 (쓰러진 동료도 이 층에서 되살아날 수 있다)
       const spot = bfs(p.x, p.y, (x, y) => (x !== p.x || y !== p.y) && !creatureAt(x, y), { max: 400 });
       if (!spot) continue;
       a.x = spot.x; a.y = spot.y; a.dir = p.dir; a.tween = null; a.act = null; a.dead = false;
