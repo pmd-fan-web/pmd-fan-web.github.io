@@ -357,7 +357,7 @@ function hitDamage(att, def, move, mt, eff, crit, roll) {
 // 실제 공격은 행동 직전의 기록을 보관하고, 점수를 매길 때는 기록을 바꾸지 않고 읽는다.
 const hurtSinceAction = user => (user.lastHurtSeq || 0) > (user.lastActSeq || 0);
 function attackHistory(user) {
-  return { hurtSince: hurtSinceAction(user), hurtBy: user.lastHurtBy, prevAct: user.lastActSeq || 0, lastMissed: !!user.lastMissed };
+  return { hurtSince: hurtSinceAction(user), prevAct: user.lastActSeq || 0, lastMissed: !!user.lastMissed };
 }
 
 function powerFor(user, t, move, R, ctx, struck) {
@@ -368,7 +368,7 @@ function powerFor(user, t, move, R, ctx, struck) {
     case 'brine': if (t.hp * 2 <= t.maxhp) p *= 2; break;
     case 'eruption': p = Math.max(1, Math.floor(p * user.hp / user.maxhp)); break;
     case 'stored': p = 20 + 20 * Object.values(user.stages).reduce((s, v) => s + Math.max(0, v), 0); break;
-    case 'revenge': if (ctx.hurtSince && ctx.hurtBy === t.id) p *= 2; break;
+    case 'revenge':
     case 'payback': if (ctx.hurtSince) p *= 2; break;
     case 'assurance': if ((t.lastHurtSeq || 0) > ctx.prevAct) p *= 2; break;
     case 'firstStrike': if (!struck) p *= 2; break;

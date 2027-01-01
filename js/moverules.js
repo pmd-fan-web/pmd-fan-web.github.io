@@ -211,7 +211,7 @@ rule([474], { pow: 'venom', text: '상대가 독 상태이면 위력이 2배.' }
 rule([362], { pow: 'brine', text: '상대의 HP가 절반 이하이면 위력이 2배.' });
 rule([284, 323, 820], { pow: 'eruption', text: '자신의 HP가 적을수록 위력이 떨어진다.' });
 rule([500, 681], { pow: 'stored', text: '자신의 능력이 올라간 단계만큼 위력이 20씩 오른다.' });
-rule([279, 419], { pow: 'revenge', text: '지난 행동 이후 그 상대에게 공격받았다면 위력이 2배.' });
+rule([279, 419], { pow: 'revenge', text: '지난 일반 공격이나 기술 사용 이후 데미지를 입었다면 대상에 관계없이 위력이 2배.' });
 rule([371], { pow: 'payback', text: '지난 행동 이후 공격을 받았다면 위력이 2배.' });
 rule([372], { pow: 'assurance', text: '지난 행동 이후 상대가 이미 데미지를 입었다면 위력이 2배.' });
 rule([754, 755], { pow: 'firstStrike', text: '그 적에게 하는 첫 공격이면 위력이 2배.' });

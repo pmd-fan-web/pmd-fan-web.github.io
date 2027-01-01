@@ -1589,7 +1589,7 @@ const Dungeon = (() => {
     noteHp(c, at, c.hp); c.hp -= amt; c.hurtAt = at;
     if (A.berserk && wasAboveHalf && c.hp > 0 && c.hp <= c.maxhp / 2 && !c.berserkUsed) { c.berserkUsed = true; abLog(c, L(`${jo(nm(c), '은')} 발끈했다!`, `${nm(c)} went berserk!`), at); statChange(c, 4, 1, at, c); }
     if (c.player && amt >= c.maxhp * 0.2) setFace('Pain', 1200);
-    c.lastHurtSeq = ++D.seq; c.lastHurtBy = src ? src.id : null;
+    c.lastHurtSeq = ++D.seq;
     if (noPop) { if (crit) popup(c, L('급소!', 'Crit!'), '#ff5ce1', at, 'small'); }   // 연속기: 한 대씩 따로 띄웠다
     else if (crit) popup(c, amt + (eff > 1 ? '!!' : '!'), '#ff5ce1', at, 'big');
     else if (eff > 1) popup(c, amt + '!', '#ffb02e', at, 'big');
