@@ -522,6 +522,7 @@ const Dungeon = (() => {
     untransform(run.p); (run.party || []).forEach(untransform);   // 괴짜: 지난 층의 변신을 푼다 (이 층에서 처음 만나는 적으로 다시)
     const dg = endlessFloorDg(dungeonById(run.dungeon));   // 끝없는 던전: 층마다 다른 던전의 풍경·타입
     const bossFloor = isBossFloor(dg, run.floor) && run.bossDone !== run.floor;   // 이미 쓰러뜨린 보스 층을 이어서 하면 보스 없이 (새로고침으로 보스를 다시 잡지 못하게)
+    Sound.clearResume();
     if (bossFloor) Sound.boss(); else Sound.dungeon(dg);
     Progress.seedFloor(run);   // 오늘의 도전: 날짜+층으로 맵 고정
     const m = bossFloor ? genBossMap() : genMap();
@@ -613,6 +614,7 @@ const Dungeon = (() => {
     if (dg.mode === 'normal' && !run.hard) {
       ensureMissionTargets();
     }
+    Sound.prepareBattle([...(D.mons.some(m => m.outlaw) ? ['outlaw'] : []), ...(D.houses.length ? ['monsterhouse'] : [])]);
     buildMapCanvas();
     computeVis();
     const fname = `${dg.n} ${run.floor}F`;
@@ -842,7 +844,7 @@ const Dungeon = (() => {
       if (e.npc || e.ally || e.metPlayer || !seen(e)) continue;
       e.metPlayer = true;
       Progress.seen(e.sp);
-      if (e.outlaw) setTimeout(floorMusic, 0);   // 수배범을 발견하면 수배범 곡
+      if (e.outlaw) setTimeout(floorMusic, 0, true);   // 수배범을 발견하면 수배범 곡
       if (e.shiny) { Sound.play('shiny', at); log(L(`✨ 색이 다른 ${jo(spName(e.sp), '이')} 나타났다!`, `✨ A shiny ${spName(e.sp)} appeared!`), at); setFace('Surprised', 2000); D.fx.push({ kind: 'ring', x: e.x, y: e.y, at, dur: 700, color: '#fff6a0' }); Game.noteShiny(e.sp); }
       for (const [st, m] of byStat) intimidate(m, e, st, at);
       const ea = abilityOf(e);
@@ -1700,12 +1702,12 @@ const Dungeon = (() => {
     if (c.outlaw || c.house || c.thief) setTimeout(floorMusic, Math.max(0, at - now()) + 400);   // 다 쓰러뜨리면 원래 곡으로
   }
   // 층의 곡: 도둑질·수배범(발견)이 있으면 수배범 곡, 몬스터하우스가 남아 있으면 그 곡, 아니면 보스·던전 곡 (music/outlaw, music/monsterhouse 파일이 있을 때)
-  function floorMusic() {
+  function floorMusic(reveal = false) {
     if (!D) return;
     const base = () => { if (D) { if (D.boss && D.boss.hp > 0) Sound.boss(); else Sound.dungeon(D.dg); } };
     const alive = f => D.mons.some(m => m.hp > 0 && !m.dead && f(m));
-    if (D.thief || alive(m => m.outlaw && m.metPlayer)) Sound.special('outlaw', base);
-    else if (alive(m => m.house)) Sound.special('monsterhouse', base);
+    if (D.thief || alive(m => m.outlaw && m.metPlayer)) Sound.special('outlaw', base, reveal);
+    else if (alive(m => m.house)) Sound.special('monsterhouse', base, reveal);
     else base();
   }
   // 동료의 경험치: 레벨이 오르면 새 기술은 빈 칸에만 (나머지는 마을의 기술 설정에서)
@@ -2681,7 +2683,7 @@ const Dungeon = (() => {
     }
     computeVis();
     log(L('몬스터 하우스다!!', "It's a Monster House!!"), T.base);
-    floorMusic();
+    floorMusic(true);
     popup(p, 'MONSTER HOUSE!', '#ff5a5a', T.base + 100);
     D.fx.push({ kind: 'ring', x: p.x, y: p.y, at: T.base, dur: 600, color: '#ff5a5a' });
   }

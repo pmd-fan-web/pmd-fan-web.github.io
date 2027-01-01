@@ -38,7 +38,7 @@ const Sound = (() => {
     if (musicGain) musicGain.gain.value = mv;
     if (player && player.el) { player.el.volume = Math.min(1, mv); if (s.bgm === false) player.el.pause(); else if (unlocked && player.el.paused && !document.hidden) player.el.play().catch(() => {}); }
     if (s.bgm === false && player && player.src) stopFile(true);
-    else if (s.bgm !== false && !player && fileUrl && unlocked) playFile(fileUrl, fileKey);
+    else if (s.bgm !== false && !player && fileUrl && unlocked) playFile(fileUrl, fileKey, startAt);
     if (ac) {
       sfxBus.gain.value = s.sfx === false ? 0 : (s.sfxVol ?? 60) / 100 * 0.5;
       bgmBus.gain.value = s.bgm === false ? 0 : (s.bgmVol ?? 40) / 100 * 0.22;
@@ -196,6 +196,7 @@ const Sound = (() => {
     if (!theme || theme.key !== want.key) { theme = makeTheme(want.key, want.o); step = 0; }
     nextT = ac.currentTime + 0.1;
     clearInterval(timer); timer = setInterval(tick, 40);
+    prepareBattle();
   }
   function stopLoop() { clearInterval(timer); timer = 0; }
 
@@ -206,6 +207,9 @@ const Sound = (() => {
   let uploadedKeys = new Set();
   let fileUrl = null, fileKey = null, player = null, seq = 0, previewing = false;
   let playTok = 0;   // 재생 요청 번호: 불러오는 사이에 새 요청이나 정지가 있으면 옛 요청은 소리를 내지 않는다
+  let startAt = 0;   // 불러오는 중인 파일을 틀기 시작할 위치 (초). 소리가 나기 시작하면 0
+  let resume = null;   // 전투 곡(수배범·도둑질·몬스터하우스)이 끝나면 이어서 틀 곡 { key, url, offset }
+  let specialReq = 0;   // 전투 곡 요청 번호: 파일을 찾는 사이에 다른 곡을 요청하면 옛 요청은 버린다
   // 불러온 파일은 용량이 커서 IndexedDB에 저장한다
   const IDB = {
     db: null,
@@ -284,16 +288,30 @@ const Sound = (() => {
   // 곡마다 음량 보정 (music/loops.js 의 MUSIC_VOLUME, 1 = 그대로)
   const trackVol = key => { const v = (window.MUSIC_VOLUME || {})[key]; return v > 0 ? Math.min(v, 2) : 1; };
   const canFetch = url => url.startsWith('blob:') || /^https?:/.test(location.protocol);
-  const bufCache = new Map();   // url → { buf, tags } (용량이 커서 최근 2곡만)
-  async function loadBuffer(url) {
+  const bufCache = new Map();   // url → { buf, tags }의 Promise (용량이 커서 최근 2곡만. 이 층의 전투 곡은 층을 떠날 때까지 두고, 그동안 다른 곡은 1곡만)
+  let battleKeys = [];   // 이 층에서 나올 수 있는 전투 곡 (미리 불러 둔다)
+  function loadBuffer(url) {
     if (bufCache.has(url)) return bufCache.get(url);
-    const ab = await (await fetch(url)).arrayBuffer();
-    const tags = parseLoopTags(ab);
-    const buf = await new Promise((res, rej) => ac.decodeAudioData(ab, res, rej));
-    const entry = { buf, tags };
-    bufCache.set(url, entry);
-    while (bufCache.size > 2) bufCache.delete(bufCache.keys().next().value);
-    return entry;
+    const p = (async () => {
+      const ab = await (await fetch(url)).arrayBuffer();
+      const tags = parseLoopTags(ab);
+      return { buf: await new Promise((res, rej) => ac.decodeAudioData(ab, res, rej)), tags };
+    })();
+    bufCache.set(url, p);
+    p.catch(() => { if (bufCache.get(url) === p) bufCache.delete(url); });
+    const others = [...bufCache.keys()].filter(u => !battleKeys.includes(fileKeyOf(u)));
+    for (const u of others.slice(0, battleKeys.length ? -1 : -2)) bufCache.delete(u);
+    return p;
+  }
+  // 이 층의 배경음이 시작된 뒤에만 전투 곡을 미리 불러 둔다 (이전 층이나 마을 곡이 아직 들릴 수도 있다)
+  function prepareBattle(keys = battleKeys) {
+    battleKeys = keys;
+    if (!keys.length || !want || want.o.battle || previewing || set().bgm === false) return;
+    const playing = player ? player.seq === seq : want.synth && timer;
+    if (!playing) return;
+    for (const k of keys) findFile(k).then(url => {
+      if (url && canFetch(url) && battleKeys === keys) return loadBuffer(url);
+    }).catch(() => {});
   }
 
   async function findFile(key) {
@@ -307,9 +325,33 @@ const Sound = (() => {
   }
   const urlKey = {};
   const fileKeyOf = url => urlKey[url] || null;
+  // 소리가 나고 있는 곡의 재생 위치 (초)
+  function playedTo() {
+    if (player.el) return player.el.currentTime;
+    const t = player.from + ac.currentTime - player.at, L = player.loop || { start: 0, end: player.dur };
+    return t < L.end ? t : L.start + (t - L.start) % (L.end - L.start);
+  }
+  // fileUrl의 재생 위치. 아직 불러오는 중이면 틀기 시작할 위치
+  const position = () => (startAt || !player || player.url !== fileUrl ? startAt : playedTo());
+  // 층을 떠날 때: 끊긴 위치와 미리 불러 둔 전투 곡은 버린다
+  function clearResume() {
+    resume = null; startAt = 0;
+    for (const u of [...bufCache.keys()]) if (battleKeys.includes(fileKeyOf(u))) bufCache.delete(u);
+    battleKeys = [];
+  }
+  // 겹쳐 넘기기: 앞 곡을 sec초 동안 줄이고 멈춘다
+  const fading = new Set();
+  function fadeOut(p, sec) {
+    const t = ac.currentTime, g = p.mix.gain, v = g.value;
+    g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.linearRampToValueAtTime(0, t + sec);
+    fading.add(p);
+    p.src.onended = () => { fading.delete(p); p.mix.disconnect(); };
+    p.src.stop(t + sec);
+  }
   // keep: 곡 정보는 남겨 두고 소리만 멈춘다 (배경음을 끈 경우)
   function stopFile(keep) {
     playTok++;
+    for (const p of fading) p.src.stop();
     if (player) {
       if (player.src) { try { player.src.stop(); } catch (e) { /* 이미 멈춤 */ } }
       if (player.el) { player.el.pause(); clearInterval(player.timer); }
@@ -318,9 +360,16 @@ const Sound = (() => {
     if (!keep) { fileUrl = null; fileKey = null; }
   }
   // 파일 재생: 가능하면 Web Audio로 정확히 루프, 안 되면(file:// 로 연 경우) audio 요소로 루프 지점에서 되감기
-  async function playFile(url, key, offset = 0) {
-    stopFile();
-    fileUrl = url; fileKey = key;
+  // blend: 새 곡이 준비될 때까지 앞 곡을 계속 틀다가 겹쳐 넘긴다 (전투 곡으로 들어가고 나올 때, Web Audio만)
+  async function playFile(url, key, offset = 0, blend = false) {
+    blend = blend && !!(player && player.mix) && canFetch(url);
+    if (blend) playTok++; else stopFile();
+    fileUrl = url; fileKey = key; startAt = offset;
+    if (blend && player.url === url) {   // 새 곡이 준비되기 전에 되돌아왔다: 틀던 그대로
+      startAt = 0; player.seq = seq;
+      prepareBattle();
+      return;
+    }
     if (!unlocked || set().bgm === false || !ctx()) return;   // 나중에 unlock/refresh에서 다시 시작
     const my = seq, tok = ++playTok;
     if (canFetch(url)) {
@@ -331,20 +380,41 @@ const Sound = (() => {
         const src = ac.createBufferSource();
         src.buffer = buf; src.loop = true;
         if (L) { src.loopStart = L.start; src.loopEnd = L.end; }
-        src.connect(musicGain);
-        player = { src, loop: L, dur: buf.duration, tags };
+        const mix = ac.createGain(), battle = !!(want && want.o.battle), at = ac.currentTime;
+        src.connect(mix); mix.connect(musicGain);
+        const from = Math.min(startAt, buf.duration - 0.05);
+        if (blend) {
+          if (resume && resume.url === player.url) resume.offset = playedTo();   // 불러오는 동안에도 흘러간 만큼
+          // 전투 진입: 전투 곡은 처음부터 제 음량으로 틀고 앞 곡은 24ms 만에 줄인다. 그 밖에는 서로 겹쳐 부드럽게
+          const hit = battle && (want.o.reveal || !player.battle), rise = battle ? 0.06 : 0.24;
+          if (hit) for (const p of fading) fadeOut(p, 0.024);
+          else { mix.gain.setValueAtTime(0, at); mix.gain.linearRampToValueAtTime(1, at + rise); }
+          fadeOut(player, hit ? 0.024 : battle ? 0.12 : 0.24);
+        }
+        startAt = 0;
+        player = { src, mix, url, battle, seq: my, loop: L, dur: buf.duration, tags, from, at };
         refresh();
-        src.start(0, Math.min(offset, buf.duration - 0.05));
+        src.start(0, from);
+        prepareBattle();
         return;
       } catch (e) { /* 디코딩 실패 → audio 요소로 */ }
+      if (my !== seq || tok !== playTok) return;
+      stopFile(true);
     }
     const el = new Audio(url);
-    player = { el, loop: null };
+    player = { el, url, loop: null };
+    el.addEventListener('playing', () => {
+      if (!player || player.el !== el || my !== seq) return;
+      player.seq = my;
+      prepareBattle();
+    }, { once: true });
     el.addEventListener('loadedmetadata', () => {
       const L = loopFor(key, null, el.duration);
-      player && player.el === el && (player.loop = L, player.dur = el.duration);
       el.loop = !L;
-      if (offset) el.currentTime = offset;
+      if (!player || player.el !== el) return;
+      player.loop = L; player.dur = el.duration;
+      if (startAt) el.currentTime = Math.min(startAt, el.duration - 0.05);
+      startAt = 0;
     }, { once: true });
     el.addEventListener('ended', () => { if (player && player.el === el && player.loop) { el.currentTime = player.loop.start; el.play().catch(() => {}); } });
     player.timer = setInterval(() => {
@@ -357,14 +427,24 @@ const Sound = (() => {
 
   // 장소별 배경음. 같은 곡이면 이어서 튼다. 음악 파일이 있으면 파일, 없으면 합성
   async function bgm(key, o = {}) {
+    specialReq++;
     if (want && want.key === key) return;
+    const from = want, fromBattle = !o.battle && from && from.o.battle;
+    const back = fromBattle && resume && resume.key === key ? resume : null;   // 전투 곡이 끝나고 원래 곡으로
+    if (!o.battle) resume = null;
     want = { key, o };
     const my = ++seq;
     stopLoop();
     let url = null;
     for (const f of o.files || []) { url = await findFile(f); if (url) break; }
     if (my !== seq) return;          // 그 사이에 다른 곡으로 바뀜
-    if (url) { stopLoop(); playFile(url, fileKeyOf(url)); return; }
+    if (url) {
+      stopLoop();
+      const same = back && back.url === url;
+      playFile(url, fileKeyOf(url), same ? back.offset : 0, from && (o.battle || same || (fromBattle && player && player.url === url)));
+      return;
+    }
+    want.synth = true;
     stopFile();
     if (unlocked) startLoop();
   }
@@ -405,15 +485,21 @@ const Sound = (() => {
     canyon: 'phryg', summit: 'lydian', trial: 'dorian', twilight: 'minor', mystery: 'dorian', eternal: 'phryg', daily: 'dorian' };
   const title = () => bgm('title', { mode: 'major', bpm: 96, root: 55, prog: [0, 3, 4, 0], wave: 'triangle', sparse: 0.6, files: ['title', 'town'] });
   // 마을 음악: 설정에서 고른 던전의 곡 (v0.102 보강, 파일이 없으면 마을 곡)
-  const town = () => { const k = typeof Game !== 'undefined' && Game.save && Game.save.settings && Game.save.settings.townBgm;
+  const town = () => { clearResume(); const k = typeof Game !== 'undefined' && Game.save && Game.save.settings && Game.save.settings.townBgm;
     bgm(k ? 'town:' + k : 'town', { mode: 'major', bpm: 96, root: 55, prog: [0, 3, 4, 0], wave: 'triangle', sparse: 0.6, files: k ? [k, ...((window.MUSIC_ALIAS || {})[k] ? [window.MUSIC_ALIAS[k]] : []), 'town'] : ['town'] }); };
   // 오늘의 도전: 날짜로 정해지는 던전 하나의 곡 (날짜 순서대로 돌며 파일이 있는 첫 곡)
   const dailyFiles = seed => { const ids = DUNGEONS.filter(d => !d.daily && !d.endless).map(d => d.id), k = seed % ids.length; return [...ids.slice(k), ...ids.slice(0, k), 'dungeon']; };
   const dungeon = dg => bgm('dg:' + dg.id + (dg.daily ? dg.seed : ''), { mode: MOODS[dg.id] || 'major', files: dg.daily ? dailyFiles(dg.seed >>> 0) : [dg.id, ...((window.MUSIC_ALIAS || {})[dg.id] ? [window.MUSIC_ALIAS[dg.id]] : []), 'dungeon'] });
   // 특별한 순간의 곡 (수배범·도둑질·몬스터하우스·이야기): 파일이 있을 때만 틀고, 없으면 fallback (합성 배경음으로 바꾸지 않는다)
-  async function special(key, fallback) {
+  // 끝나면 원래 곡을 끊긴 곳부터 잇도록 위치를 적어 둔다. 전투 곡끼리 바뀔 때는 처음 적은 위치를 지킨다
+  // reveal: 수배범을 발견하거나 몬스터하우스에 들어갔다 (전투 곡끼리 바뀌어도 앞 곡을 빠르게 줄인다)
+  async function special(key, fallback, reveal = false) {
+    const my = ++specialReq;
     const url = await findFile(key);
-    if (url) bgm('sp:' + key, { files: [key] }); else if (fallback) fallback();
+    if (my !== specialReq) return;
+    if (!url) { if (fallback) fallback(); return; }
+    if (want && !want.o.battle && fileUrl && !previewing) resume = { key: want.key, url: fileUrl, offset: position() };
+    bgm('sp:' + key, { files: [key], battle: true, reveal });
   }
   // 이야기 장면 동안만 잠깐 다른 곡: 끝나면 원래 곡으로 (그 사이에 다른 곡으로 바뀌었으면 그대로 둔다)
   async function scene(key) {
@@ -454,5 +540,5 @@ const Sound = (() => {
   }
   ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, unlock, { capture: true }));
 
-  return { play, layers, bgm, title, town, dungeon, boss, special, scene, fanfare, refresh, importMusic, removeMusic, loopInfo, previewLoop, endPreview, setLoop, get uploaded() { return uploadedKeys; }, get playingFile() { return fileUrl; }, get player() { return player; } };
+  return { play, layers, bgm, title, town, dungeon, boss, special, clearResume, prepareBattle, scene, fanfare, refresh, importMusic, removeMusic, loopInfo, previewLoop, endPreview, setLoop, get uploaded() { return uploadedKeys; }, get playingFile() { return fileUrl; }, get player() { return player; } };
 })();
